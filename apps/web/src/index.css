@@ -1,0 +1,557 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Palette follows the current X visual language: a monochrome primary action
+ * (white pill on black, black pill on white), blue reserved for links, active
+ * state and focus, and near-neutral greys for chrome.
+ */
+:root {
+  color-scheme: light;
+
+  --color-primary: #1d9bf0;
+  --color-primary-hover: #1a8cd8;
+  --color-primary-soft: rgba(29, 155, 240, 0.1);
+
+  --color-bg: #ffffff;
+  --color-bg-secondary: #f7f9f9;
+  --color-bg-elevated: #ffffff;
+
+  --color-text: #0f1419;
+  --color-text-secondary: #536471;
+
+  --color-border: #eff3f4;
+  --color-border-strong: #cfd9de;
+
+  --color-hover: rgba(15, 20, 25, 0.1);
+  --color-row-hover: rgba(0, 0, 0, 0.03);
+  --color-scrim: rgba(255, 255, 255, 0.85);
+
+  /* Primary action: monochrome, inverted against the page */
+  --color-btn: #0f1419;
+  --color-btn-text: #ffffff;
+  --color-btn-hover: #272c30;
+
+  --color-danger: #f4212e;
+  --color-success: #00ba7c;
+
+  --radius: 9999px;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --color-bg: #000000;
+  --color-bg-secondary: #16181c;
+  --color-bg-elevated: #16181c;
+
+  --color-text: #e7e9ea;
+  --color-text-secondary: #71767b;
+
+  --color-border: #2f3336;
+  --color-border-strong: #3e4144;
+
+  --color-hover: rgba(231, 233, 234, 0.1);
+  --color-row-hover: rgba(255, 255, 255, 0.03);
+  --color-scrim: rgba(0, 0, 0, 0.65);
+
+  --color-btn: #eff3f4;
+  --color-btn-text: #0f1419;
+  --color-btn-hover: #d7dbdc;
+}
+
+html {
+  background: var(--color-bg);
+  /*
+   * Stop iOS inflating text when a phone is turned to landscape. Left alone,
+   * the same paragraph is a different size in each orientation.
+   */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: "TwitterChirp", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.3125;
+  background: var(--color-bg);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+/* Thin scrollbars, as on X */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+@layer components {
+  /* Sticky, blurred column header */
+  .x-header {
+    @apply sticky top-0 z-20 px-4 flex items-center gap-6 min-h-[53px] border-b;
+    border-color: var(--color-border);
+    background: var(--color-scrim);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .x-title {
+    @apply text-[20px] font-bold leading-6 tracking-tight;
+  }
+
+  /* Equal-width tab strip with the rounded active underline */
+  .x-tabs {
+    /* Opaque so sticky tabs do not show posts scrolling underneath. */
+    background: var(--color-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    @apply flex border-b;
+    border-color: var(--color-border);
+  }
+  .x-tab {
+    @apply flex-1 relative flex items-center justify-center min-h-[53px] px-4 text-[15px] font-medium transition-colors;
+    color: var(--color-text-secondary);
+  }
+  .x-tab:hover {
+    background: var(--color-row-hover);
+  }
+  .x-tab[aria-selected="true"] {
+    @apply font-bold;
+    color: var(--color-text);
+  }
+  .x-tab[aria-selected="true"]::after {
+    content: "";
+    @apply absolute bottom-0 h-1 rounded-full;
+    width: 56px;
+    background: var(--color-primary);
+  }
+
+  /* Monochrome primary action */
+  .btn {
+    @apply inline-flex items-center justify-center rounded-full font-bold transition-colors px-4 min-h-[36px] text-[15px];
+  }
+  .btn-primary {
+    background: var(--color-btn);
+    color: var(--color-btn-text);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-btn-hover);
+  }
+  .btn-primary:disabled {
+    opacity: 0.5;
+  }
+  .btn-outline {
+    border: 1px solid var(--color-border-strong);
+    color: var(--color-text);
+  }
+  .btn-outline:hover:not(:disabled) {
+    background: var(--color-hover);
+  }
+  .btn-blue {
+    background: var(--color-primary);
+    color: #fff;
+  }
+  .btn-blue:hover:not(:disabled) {
+    background: var(--color-primary-hover);
+  }
+  .btn-lg {
+    @apply min-h-[52px] px-8 text-[17px];
+  }
+
+  /* Left rail item: icon + label, pill hover, bold when active */
+  .nav-item {
+    @apply inline-flex items-center gap-5 rounded-full px-3 py-2 text-[20px] transition-colors;
+  }
+  .nav-item:hover {
+    background: var(--color-hover);
+  }
+
+  .icon-btn {
+    @apply inline-flex items-center justify-center rounded-full transition-colors;
+    width: 36px;
+    height: 36px;
+  }
+  .icon-btn:hover {
+    background: var(--color-hover);
+  }
+
+  .card {
+    @apply rounded-2xl;
+    background: var(--color-bg-secondary);
+  }
+
+  .row-link {
+    @apply block px-4 py-3 transition-colors;
+  }
+  .row-link:hover {
+    background: var(--color-row-hover);
+  }
+
+  /* Search field */
+  .x-search {
+    @apply w-full rounded-full px-11 py-3 text-[15px] outline-none border transition-colors;
+    background: var(--color-bg-secondary);
+    border-color: transparent;
+    color: var(--color-text);
+  }
+  .x-search:focus {
+    background: var(--color-bg);
+    border-color: var(--color-primary);
+  }
+  .x-search::placeholder {
+    color: var(--color-text-secondary);
+  }
+
+  /* Form field with the floating-label treatment X uses */
+  .x-field {
+    @apply w-full rounded px-3 pt-6 pb-2 text-[17px] outline-none border bg-transparent transition-colors;
+    border-color: var(--color-border-strong);
+    color: var(--color-text);
+  }
+  .x-field:focus {
+    border-color: var(--color-primary);
+    border-width: 2px;
+  }
+
+  .x-label {
+    @apply absolute left-3 top-2 text-[13px] pointer-events-none;
+    color: var(--color-text-secondary);
+  }
+
+  .avatar {
+    @apply rounded-full object-cover shrink-0;
+    background: var(--color-bg-secondary);
+  }
+
+  .empty-state {
+    @apply px-8 py-10 mx-auto;
+    max-width: 400px;
+  }
+  .empty-state h2 {
+    @apply text-[31px] font-extrabold leading-9 mb-2 tracking-tight;
+  }
+  .empty-state p {
+    @apply text-[15px] leading-5;
+    color: var(--color-text-secondary);
+  }
+
+  .link {
+    color: var(--color-primary);
+  }
+  .link:hover {
+    text-decoration: underline;
+  }
+}
+
+@layer components {
+  /* Long-form prose: policies and docs. */
+  .legal-prose p {
+    @apply text-[15px] leading-6 mb-3;
+  }
+  .legal-prose ul {
+    @apply list-disc pl-5 mb-3 flex flex-col gap-1.5 text-[15px] leading-6;
+  }
+  .legal-prose ol {
+    @apply list-decimal pl-5 mb-3 flex flex-col gap-1.5 text-[15px] leading-6;
+  }
+  .legal-prose h3 {
+    @apply text-[17px] font-bold mt-5 mb-1;
+  }
+  .legal-prose code {
+    @apply text-[13px] rounded px-1 py-0.5;
+    background: var(--color-bg-secondary);
+  }
+}
+
+/* Loading spinner */
+@keyframes litter-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes litter-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.litter-spinner {
+  display: inline-block;
+  border-radius: 9999px;
+  border-style: solid;
+  border-color: var(--color-border-strong);
+  border-top-color: var(--color-primary);
+  animation: litter-spin 0.7s linear infinite;
+}
+@keyframes litter-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes litter-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes litter-shimmer {
+  from {
+    background-position: -400px 0;
+  }
+  to {
+    background-position: 400px 0;
+  }
+}
+
+/*
+ * `backwards`, never `both`.
+ *
+ * Each of these ends on the element's natural styles, so there is nothing to
+ * hold with `forwards` — and holding it is actively harmful: a lingering
+ * transform makes the element a stacking context for good. Timeline rows
+ * animate in, so with `both` every row became its own stacking context and a
+ * dropdown opened in one row was painted *under* the row below it, whatever
+ * z-index it carried. `backwards` still applies the from-state during the
+ * stagger delay, which is the only reason the fill mode was there.
+ */
+
+/*
+ * Arriving content, inside a page that is already there.
+ *
+ * Short and barely displaced. This used to be the page-level entrance too, at
+ * 250ms with a 4px lift, which meant every navigation drifted into place
+ * instead of landing — a quarter second of waiting for something that was
+ * already fetched.
+ */
+.animate-fade-in {
+  animation: litter-fade-in 0.16s ease-out backwards;
+}
+
+/*
+ * A page.
+ *
+ * Nothing. A destination you asked for should be there when you arrive; the
+ * motion budget is better spent on the things that genuinely appear — menus,
+ * modals, rows arriving in a list — which is where it now goes.
+ *
+ * Kept as a class rather than deleted from the pages so the intent stays
+ * legible: a page root says what it is, and the answer to "how does a page
+ * enter" lives here, in one place, instead of being 22 files' worth of
+ * remembering not to add a fade.
+ */
+.animate-page {
+  animation: none;
+}
+
+/*
+ * Menus, pickers and lightboxes: they appear at a point, so they scale from it.
+ *
+ * Slightly longer and eased out of the overshoot now that pages are instant —
+ * a menu is a thing that genuinely was not there a moment ago, and reads
+ * better for being seen to arrive.
+ */
+.animate-pop-in {
+  animation: litter-pop-in 0.19s cubic-bezier(0.2, 0.9, 0.3, 1.05) backwards;
+}
+
+/* A dialog's backdrop, so the page behind it recedes rather than blinking. */
+.animate-backdrop {
+  animation: litter-fade-in 0.18s ease-out backwards;
+}
+
+/* Rows arriving in a list. */
+.animate-slide-up {
+  animation: litter-slide-up 0.24s cubic-bezier(0.2, 0, 0.2, 1) backwards;
+}
+
+/*
+ * A press.
+ *
+ * Touch has no hover, so without this a tap on a phone gives nothing back
+ * until the next screen paints — the single biggest reason an interface feels
+ * unresponsive on a device rather than a desktop.
+ */
+.btn:active:not(:disabled),
+.icon-btn:active:not(:disabled),
+.nav-item:active {
+  transform: scale(0.97);
+}
+.btn,
+.icon-btn,
+.nav-item {
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease,
+    border-color 0.12s ease,
+    transform 0.08s ease;
+}
+
+/*
+ * Skeletons for content that is loading.
+ *
+ * A shape where the content will be, rather than a spinner in the middle of an
+ * empty page: the layout does not jump when the data lands.
+ */
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    var(--color-bg-secondary) 0%,
+    color-mix(in srgb, var(--color-bg-secondary) 55%, var(--color-text-secondary) 12%) 50%,
+    var(--color-bg-secondary) 100%
+  );
+  background-size: 800px 100%;
+  animation: litter-shimmer 1.4s linear infinite;
+}
+
+/*
+ * Touch.
+ *
+ * Keyed on `pointer: coarse` rather than a width breakpoint: what matters is
+ * whether the thing doing the pointing is a finger, not how wide the window
+ * is. A small desktop window keeps its compact controls; a large tablet gets
+ * the roomy ones.
+ */
+@media (pointer: coarse) {
+  /*
+   * 44px is the smallest a finger reliably hits. Everything here was 36,
+   * sized for a cursor — fine with a mouse, a coin-toss with a thumb.
+   * Grown by padding rather than by the icon, so nothing looks inflated.
+   */
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .btn {
+    min-height: 44px;
+  }
+
+  /*
+   * A post's action row is six targets side by side. At 44px each they are
+   * wider than a small phone, so the row keeps the tap area and gives up the
+   * spacing between them rather than overflowing the screen.
+   */
+  .post-actions {
+    gap: 0;
+  }
+  .post-actions > * {
+    flex: 1 1 0;
+    justify-content: flex-start;
+  }
+
+  /*
+   * iOS Safari zooms the whole page when a field smaller than 16px takes
+   * focus, and does not zoom back out. Every field here was 15px, so tapping
+   * a search box or a reply field left the layout stranded mid-zoom.
+   */
+  .x-search,
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /*
+   * The grey flash the browser paints over a tapped element, which fires on
+   * scroll as well as on taps and lags behind the press feedback above.
+   */
+  a,
+  button,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/*
+ * A sheet or dialog should not hand its scroll to the page underneath when it
+ * reaches its own end — on a phone that reads as the background lurching.
+ */
+.overscroll-contain-y {
+  overscroll-behavior-y: contain;
+}
+
+/*
+ * Everything above is motion for its own sake to anyone who has asked their
+ * system not to move things. Honour that rather than making them watch it.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-pop-in,
+  .animate-backdrop,
+  .animate-slide-up {
+    animation: none;
+  }
+  .btn:active:not(:disabled),
+  .icon-btn:active:not(:disabled),
+  .nav-item:active {
+    transform: none;
+  }
+  .skeleton {
+    animation: none;
+  }
+  .litter-spinner {
+    animation-duration: 2s;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}
+.profile-avatar-overlap {
+  position: relative;
+  z-index: 2;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}

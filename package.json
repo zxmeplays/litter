@@ -1,0 +1,33 @@
+{
+  "name": "litter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Community-first, self-hostable social platform",
+  "packageManager": "pnpm@9.12.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "local": "pnpm --filter @litter/local start",
+    "vercel:build": "pnpm db:generate && pnpm build && node tools/vercel/build.mjs",
+    "local:admin": "node tools/local/admin.mjs",
+    "local:setup": "pnpm install && pnpm db:generate && pnpm build",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "db:generate": "pnpm --filter @litter/database generate",
+    "db:migrate": "pnpm --filter @litter/database migrate",
+    "db:migrate:dev": "pnpm --filter @litter/database migrate:dev",
+    "db:seed": "pnpm --filter @litter/database seed",
+    "db:studio": "pnpm --filter @litter/database studio",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "turbo": "^2.1.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

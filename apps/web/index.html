@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#000000" />
+    <title>Litter</title>
+    <script>
+      // Apply theme before first paint (mirrors resolveTheme in src/theme.ts).
+      // Preference: light | dark | system (default system).
+      (function () {
+        try {
+          var accent = localStorage.getItem("litter_accent");
+          if (accent) {
+            document.documentElement.style.setProperty("--color-primary", accent);
+            document.documentElement.style.setProperty("--color-primary-hover", accent);
+            document.documentElement.style.setProperty("--color-btn", accent);
+          }
+          var saved = localStorage.getItem("litter:theme");
+          var dark;
+          if (saved === "dark") dark = true;
+          else if (saved === "light") dark = false;
+          else dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          document.documentElement.classList.toggle("dark", dark);
+          document
+            .querySelector('meta[name="theme-color"]')
+            .setAttribute("content", dark ? "#000000" : "#ffffff");
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

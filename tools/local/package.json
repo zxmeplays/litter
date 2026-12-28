@@ -1,0 +1,12 @@
+{
+  "name": "@litter/local",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node start.mjs"
+  },
+  "dependencies": {
+    "embedded-postgres": "16.16.0-beta.19"
+  }
+}
