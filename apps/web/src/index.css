@@ -37,6 +37,7 @@
   --color-success: #00ba7c;
 
   --radius: 9999px;
+  --shadow-menu: rgba(101, 119, 134, 0.2) 0 0 15px, rgba(101, 119, 134, 0.15) 0 0 3px 1px;
 }
 
 .dark {
@@ -56,6 +57,7 @@
   --color-row-hover: rgba(255, 255, 255, 0.03);
   --color-scrim: rgba(0, 0, 0, 0.65);
 
+  --shadow-menu: rgba(255, 255, 255, 0.2) 0 0 15px, rgba(255, 255, 255, 0.15) 0 0 3px 1px;
   --color-btn: #eff3f4;
   --color-btn-text: #0f1419;
   --color-btn-hover: #d7dbdc;
@@ -63,6 +65,8 @@
 
 html {
   background: var(--color-bg);
+  /* Keeps the columns still when a dialog locks scrolling. */
+  scrollbar-gutter: stable;
   /*
    * Stop iOS inflating text when a phone is turned to landscape. Left alone,
    * the same paragraph is a different size in each orientation.
@@ -156,6 +160,21 @@ body {
     width: 56px;
     background: var(--color-primary);
   }
+  /* Where the label is wrapped, the underline is as wide as the word. */
+  .x-tab-label {
+    @apply relative h-full inline-flex items-center;
+  }
+  .x-tab[aria-selected="true"]:has(.x-tab-label)::after {
+    content: none;
+  }
+  .x-tab[aria-selected="true"] .x-tab-label::after {
+    content: "";
+    @apply absolute bottom-0 inset-x-0 h-1 rounded-full;
+    background: var(--color-primary);
+  }
+  .x-tab .x-tab-label {
+    min-height: 53px;
+  }
 
   /* Monochrome primary action */
   .btn {
@@ -191,7 +210,41 @@ body {
 
   /* Left rail item: icon + label, pill hover, bold when active */
   .nav-item {
-    @apply inline-flex items-center gap-5 rounded-full px-3 py-2 text-[20px] transition-colors;
+    @apply inline-flex items-center gap-5 rounded-full px-3 text-[20px] leading-6 transition-colors;
+    height: 50px;
+    margin: 4px 0;
+  }
+  .rail-logo {
+    @apply inline-flex items-center justify-center rounded-full shrink-0 transition-colors;
+    width: 52px;
+    height: 52px;
+  }
+  .rail-logo:hover {
+    background: var(--color-hover);
+  }
+  .account-chip {
+    @apply flex items-center gap-3 rounded-full p-3 w-auto xl:w-full transition-colors;
+  }
+  .account-chip:hover {
+    background: var(--color-hover);
+  }
+  .btn-sm {
+    @apply text-[14px];
+    min-height: 32px;
+  }
+  /* Only where there is empty margin for it to sit in. */
+  .chat-fab {
+    @apply hidden fixed bottom-5 right-5 z-40 items-center justify-center rounded-2xl border;
+    width: 54px;
+    height: 54px;
+    background: var(--color-bg);
+    border-color: var(--color-border);
+    box-shadow: var(--shadow-menu);
+  }
+  @media (min-width: 1420px) {
+    .chat-fab {
+      display: flex;
+    }
   }
   .nav-item:hover {
     background: var(--color-hover);
@@ -207,8 +260,8 @@ body {
   }
 
   .card {
-    @apply rounded-2xl;
-    background: var(--color-bg-secondary);
+    @apply rounded-2xl border;
+    border-color: var(--color-border);
   }
 
   .row-link {
@@ -220,9 +273,10 @@ body {
 
   /* Search field */
   .x-search {
-    @apply w-full rounded-full px-11 py-3 text-[15px] outline-none border transition-colors;
-    background: var(--color-bg-secondary);
-    border-color: transparent;
+    @apply w-full rounded-full pl-10 pr-4 text-[15px] outline-none border transition-colors;
+    height: 44px;
+    background: var(--color-bg);
+    border-color: var(--color-border);
     color: var(--color-text);
   }
   .x-search:focus {
@@ -540,6 +594,41 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+/*
+ * Eleven rail items, Post and the account chip have to fit without scrolling:
+ * the rail's menus open out of it, so it cannot be a scroll container.
+ */
+@media (max-height: 900px) {
+  .nav-item {
+    height: 46px;
+    margin: 1px 0;
+  }
+}
+@media (max-height: 760px) {
+  .nav-item {
+    height: 41px;
+    margin: 0;
+    font-size: 18px;
+  }
+  .rail-logo {
+    height: 44px;
+  }
+  .account-chip {
+    padding: 6px 12px;
+  }
+}
+@media (max-height: 640px) {
+  .nav-item {
+    height: 33px;
+    font-size: 16px;
+  }
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
 .profile-avatar-overlap {
   position: relative;
   z-index: 2;
@@ -554,4 +643,10 @@ body {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border-width: 0;
+}
+
+/* Borderless writing fields: the caret already shows where you are. */
+textarea.bg-transparent.outline-none:focus-visible,
+input.bg-transparent.outline-none:focus-visible {
+  outline: none;
 }

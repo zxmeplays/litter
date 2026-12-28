@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftIcon } from "../icons";
-import { api, ApiError } from "../api";
+import { ArrowLeftIcon, SearchIcon } from "../icons";
+import { CakeIcon, CalendarIcon, LinkIcon, PinIcon } from "../icons/nav";
+import { api, ApiError, type ProfileTab } from "../api";
 import { Avatar, NameWithBadges } from "../components/Verification";
 import { PostCard } from "../components/PostCard";
 import { EditProfileModal } from "../components/EditProfileModal";
@@ -20,12 +21,22 @@ import { RESERVED_USERNAMES } from "@litter/shared";
 import { RichText } from "../components/RichText";
 import { useSession } from "../hooks/useSession";
 
+const TABS: { id: ProfileTab; label: string; empty: string }[] = [
+  { id: "posts", label: "Posts", empty: "No posts yet" },
+  { id: "replies", label: "Replies", empty: "No replies yet" },
+  { id: "reposts", label: "Reposts", empty: "No reposts yet" },
+  { id: "media", label: "Media", empty: "No photos yet" },
+];
+
 export function ProfilePage() {
   const { username } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { active } = useSession();
   const handle = username ?? active?.username ?? "";
+  const [tab, setTab] = useState<ProfileTab>("posts");
+  // Another profile starts on its posts, not on the tab the last one was left on.
+  useEffect(() => setTab("posts"), [handle]);
   const [editOpen, setEditOpen] = useState(false);
   const [composing, setComposing] = useState<ComposerTarget>(null);
   const [localAvatar, setLocalAvatar] = useState<string | null>(null);
@@ -57,8 +68,8 @@ export function ProfilePage() {
       active?.username === handle);
 
   const { data: postData, isLoading: postsLoading } = useQuery({
-    queryKey: ["posts", handle],
-    queryFn: () => api.listPosts(handle),
+    queryKey: ["posts", handle, tab],
+    queryFn: () => api.profilePosts(handle, tab),
     enabled: Boolean(handle) && !notFound,
     retry: false,
   });
@@ -109,12 +120,30 @@ export function ProfilePage() {
         <button type="button" onClick={() => navigate(-1)} className="icon-btn -ml-2" aria-label="Back">
           <ArrowLeftIcon className="w-5 h-5" />
         </button>
-        <div className="min-w-0">
-          <h1 className="x-title truncate">{user ? user.displayName : `@${handle}`}</h1>
-          <p className="text-[13px]" style={{ color: "var(--color-text-secondary)" }}>
-            {user ? `@${user.username}` : "Profile"}
+        <div className="min-w-0 flex-1">
+          <h1 className="x-title leading-6 flex min-w-0">
+            <NameWithBadges
+              displayName={user ? user.displayName : `@${handle}`}
+              verification={user?.effectiveVerification ?? "NONE"}
+              badgeClassName="w-5 h-5"
+            />
+          </h1>
+          <p className="text-[13px] leading-4" style={{ color: "var(--color-text-secondary)" }}>
+            {user
+              ? `${(user.postsCount ?? 0).toLocaleString()} ${user.postsCount === 1 ? "post" : "posts"}`
+              : "Profile"}
           </p>
         </div>
+        {user ? (
+          <Link
+            to={`/explore?q=${encodeURIComponent(`from:${user.username} `)}`}
+            className="icon-btn -mr-2"
+            aria-label={`Search @${user.username}’s posts`}
+            title="Search posts"
+          >
+            <SearchIcon className="w-5 h-5" />
+          </Link>
+        ) : null}
       </header>
 
       <div className="relative h-[200px] z-0" style={{ background: "var(--color-bg-secondary)" }}>
@@ -143,7 +172,7 @@ export function ProfilePage() {
             )}
           </div>
           <div className="flex items-center gap-2 pt-3">
-            <ProfileMenu user={user} />
+            {isOwnProfile ? null : <ProfileMenu user={user} />}
             {isOwnProfile ? (
               <button type="button" className="btn btn-outline" onClick={() => setEditOpen(true)}>
                 Edit profile
@@ -197,17 +226,43 @@ export function ProfilePage() {
             ) : null}
 
             <div
-              className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[14px]"
+              className="flex flex-wrap gap-x-3 gap-y-1 mt-3 text-[15px] leading-5"
               style={{ color: "var(--color-text-secondary)" }}
             >
               {user?.pronouns ? <span>{user.pronouns}</span> : null}
-              {user?.location ? <span>📍 {user.location}</span> : null}
-              {user?.website ? (
-                <a href={user.website.startsWith("http") ? user.website : `https://${user.website}`} className="link" target="_blank" rel="noopener noreferrer">
-                  {user.website.replace(/^https?:\/\//, "")}
-                </a>
+              {user?.location ? (
+                <span className="inline-flex items-center gap-1">
+                  <PinIcon className="w-[18px] h-[18px]" />
+                  {user.location}
+                </span>
               ) : null}
-              {user?.birthday ? <span>🎂 {user.birthday}</span> : null}
+              {user?.website ? (
+                <span className="inline-flex items-center gap-1 min-w-0">
+                  <LinkIcon className="w-[18px] h-[18px] shrink-0" />
+                  <a
+                    href={/^https?:\/\//i.test(user.website) ? user.website : `https://${user.website}`}
+                    className="link truncate"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {user.website.replace(/^https?:\/\//i, "").replace(/\/$/, "")}
+                  </a>
+                </span>
+              ) : null}
+              {user?.birthday ? (
+                <span className="inline-flex items-center gap-1">
+                  <CakeIcon className="w-[18px] h-[18px]" />
+                  {user.birthday}
+                </span>
+              ) : null}
+              {user ? (
+                <Link to={`/${user.username}/stats`} className="inline-flex items-center gap-1 hover:underline">
+                  <CalendarIcon className="w-[18px] h-[18px]" />
+                  Joined{" "}
+                  {new Date(user.createdAt).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+                  <span aria-hidden="true">›</span>
+                </Link>
+              ) : null}
             </div>
 
             {user?.automatedBy ? (
@@ -258,7 +313,7 @@ export function ProfilePage() {
 
             {/* Counts link to the lists behind them, which is the only way to
                 find out who those people actually are. */}
-            <div className="flex gap-5 mt-3 text-[14px]" style={{ color: "var(--color-text-secondary)" }}>
+            <div className="flex gap-5 mt-3 text-[15px]" style={{ color: "var(--color-text-secondary)" }}>
               <Link to={`/${user?.username ?? handle}/following`} className="hover:underline">
                 <strong style={{ color: "var(--color-text)" }}>{following}</strong> Following
               </Link>
@@ -284,9 +339,16 @@ export function ProfilePage() {
       </div>
 
       <div className="x-tabs" role="tablist" aria-label="Profile sections">
-        {["Posts", "Replies", "Media", "Likes"].map((label, i) => (
-          <button key={label} type="button" role="tab" aria-selected={i === 0} className="x-tab">
-            {label}
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={t.id === tab}
+            className="x-tab"
+            onClick={() => setTab(t.id)}
+          >
+            <span className="x-tab-label">{t.label}</span>
           </button>
         ))}
       </div>
@@ -315,8 +377,8 @@ export function ProfilePage() {
         </div>
       ) : (
         <div className="empty-state">
-          <h2>No posts yet</h2>
-          <p>When @{(user?.username ?? handle) || "you"} posts, it will show up here.</p>
+          <h2>{TABS.find((t) => t.id === tab)!.empty}</h2>
+          <p>{isOwnProfile ? "When you have some, they’ll show up here." : `Nothing from @${user?.username ?? handle} here yet.`}</p>
         </div>
       )}
 

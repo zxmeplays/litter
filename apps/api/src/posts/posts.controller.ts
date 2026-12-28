@@ -15,12 +15,14 @@ import {
   ValidateNested,
 } from "class-validator";
 import { Type } from "class-transformer";
-import { PostsService } from "./posts.service";
+import { PostsService, type ProfileTab } from "./posts.service";
 import { ScheduledPostsService } from "./scheduled-posts.service";
 import { DirectoryError } from "../users/user-directory.service";
 import { CurrentUser, Public, RequirePermissions } from "../auth/auth.decorators";
 import { has, type AuthenticatedUser } from "../auth/authenticated-user";
 import { PERMISSIONS } from "@litter/shared";
+
+const PROFILE_TABS: ReadonlySet<ProfileTab> = new Set(["posts", "replies", "reposts", "media"]);
 
 class PollDto {
   @IsArray()
@@ -143,8 +145,21 @@ export class PostsController {
   /** The timeline, newest first. `author` narrows it to one account. */
   @Public()
   @Get()
-  async list(@CurrentUser() auth: AuthenticatedUser | null, @Query("author") author?: string) {
+  async list(
+    @CurrentUser() auth: AuthenticatedUser | null,
+    @Query("author") author?: string,
+    @Query("tab") tab?: string,
+  ) {
+    if (author && PROFILE_TABS.has(tab as ProfileTab)) {
+      return { posts: await this.posts.profileTab(author, tab as ProfileTab, auth?.id ?? null) };
+    }
     return { posts: await this.posts.list(author, auth?.id ?? null) };
+  }
+
+  /** Your own likes. Nobody can ask for anyone else's. */
+  @Get("likes/mine")
+  async likes(@CurrentUser() auth: AuthenticatedUser) {
+    return { posts: await this.posts.likedBy(auth.id) };
   }
 
   /** Chronological, only the accounts you follow. */

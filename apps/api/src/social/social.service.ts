@@ -3,6 +3,7 @@ import { PrismaService } from "../database/prisma.service";
 import { DirectoryError } from "../users/directory-error";
 import { UserDirectoryService, type PresentedUser } from "../users/user-directory.service";
 import { NotificationsService } from "./notifications.service";
+import { visibleTo } from "../posts/post-audience";
 
 /**
  * Follows, bookmarks and search.
@@ -401,7 +402,8 @@ export class SocialService {
 
   async setBookmark(userId: string, postId: string, on: boolean) {
     const post = await this.prisma.post.findFirst({
-      where: { id: postId, deletedAt: null },
+      // Taking one back is always allowed, even once the post is out of reach.
+      where: { id: postId, deletedAt: null, ...(on ? visibleTo(userId) : {}) },
       select: { id: true },
     });
     if (!post) throw new DirectoryError("POST_NOT_FOUND", `No post ${postId} on this instance.`, 404);
@@ -442,6 +444,74 @@ export class SocialService {
   }
 
   /**
+   * Accounts worth following: active, not already followed, asked or blocked
+   * in either direction. Most-followed first, then newest.
+   */
+  async suggestions(viewerId: string | null, limit: number): Promise<PresentedUser[]> {
+    const users = await this.prisma.user.findMany({
+      where: {
+        status: "ACTIVE",
+        isSystem: false,
+        ...(viewerId
+          ? {
+              id: { not: viewerId },
+              followers: { none: { followerId: viewerId } },
+              followRequestsReceived: { none: { requesterId: viewerId } },
+              blocks: { none: { blockedId: viewerId } },
+              blockedBy: { none: { blockerId: viewerId } },
+            }
+          : {}),
+      },
+      orderBy: [{ followers: { _count: "desc" } }, { createdAt: "desc" }],
+      take: limit,
+      select: { username: true },
+    });
+    return this.presentAll(users.map((u) => u.username));
+  }
+
+  /**
+   * Hashtags in public posts from the last week, by how many people used them.
+   *
+   * Counting people before posts means one account repeating a tag cannot put
+   * it in front of everyone.
+   */
+  async trends(limit: number): Promise<{ tag: string; posts: number }[]> {
+    const [hidden, suspended] = await Promise.all([
+      this.hiddenAuthorIds(null),
+      this.suspendedAuthorIds(),
+    ]);
+    const rows = await this.prisma.post.findMany({
+      where: {
+        deletedAt: null,
+        visibility: "PUBLIC",
+        createdAt: { gte: new Date(Date.now() - 7 * 86400_000) },
+        content: { contains: "#" },
+        authorId: { notIn: [...hidden, ...suspended] },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 2000,
+      select: { content: true, authorId: true },
+    });
+    const tags = new Map<string, { tag: string; posts: number; people: Set<string> }>();
+    for (const row of rows) {
+      const seen = new Set<string>();
+      for (const [, tag] of row.content.matchAll(/#([\p{L}\p{N}_]{1,100})/gu)) {
+        const key = tag.toLowerCase();
+        if (seen.has(key) || /^\d+$/.test(tag)) continue;
+        seen.add(key);
+        const entry = tags.get(key) ?? { tag, posts: 0, people: new Set<string>() };
+        entry.posts += 1;
+        entry.people.add(row.authorId);
+        tags.set(key, entry);
+      }
+    }
+    return [...tags.values()]
+      .sort((a, b) => b.people.size - a.people.size || b.posts - a.posts)
+      .slice(0, limit)
+      .map(({ tag, posts }) => ({ tag, posts }));
+  }
+
+  /**
    * Search accounts and posts.
    *
    * Plain case-insensitive substring matching, which is what this size of
@@ -467,10 +537,17 @@ export class SocialService {
   }
 
   async searchPostIds(query: string): Promise<string[]> {
-    const q = query.trim();
-    if (!q) return [];
+    // "from:name words" narrows the search to one account, which is what the
+    // magnifier on a profile opens.
+    const from = /(?:^|\s)from:@?([a-zA-Z0-9_]{1,30})/i.exec(query)?.[1];
+    const q = query.replace(/(?:^|\s)from:@?[a-zA-Z0-9_]{1,30}/gi, " ").trim();
+    if (!q && !from) return [];
     const posts = await this.prisma.post.findMany({
-      where: { deletedAt: null, content: { contains: q, mode: "insensitive" } },
+      where: {
+        deletedAt: null,
+        ...(q ? { content: { contains: q, mode: "insensitive" as const } } : {}),
+        ...(from ? { author: { username: from } } : {}),
+      },
       orderBy: { createdAt: "desc" },
       take: 50,
       select: { id: true },

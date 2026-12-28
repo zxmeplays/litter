@@ -1,19 +1,17 @@
 import { useEffect, useRef } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
+import { ProfileIcon, SettingsGearIcon, NoteIcon, SearchIcon, ComposeIcon } from "../icons";
 import {
-  HomeIcon,
-  ExploreIcon,
-  NotificationsIcon,
-  MessagesIcon,
-  BookmarksIcon,
-  ListsIcon,
-  CommunitiesIcon,
-  ProfileIcon,
-  SettingsGearIcon,
-  NoteIcon,
-  SearchIcon,
-  ComposeIcon,
-} from "../icons";
+  NavArticle,
+  NavBell,
+  NavBookmark,
+  NavChat,
+  NavFollow,
+  NavHome,
+  NavPeople,
+  NavProfile,
+  NavSearch,
+} from "../icons/nav";
 import { useSession } from "../hooks/useSession";
 import { PERMISSIONS } from "@litter/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -26,18 +24,19 @@ import { Avatar, NameWithBadges } from "./Verification";
  * position rather than floating over the content.
  */
 const bottomItems = [
-  { to: "/home", label: "Home", icon: HomeIcon },
-  { to: "/explore", label: "Search", icon: ExploreIcon },
+  { to: "/home", label: "Home", icon: NavHome },
+  { to: "/explore", label: "Search", icon: NavSearch },
   { to: "/home#composer", label: "Post", icon: ComposeIcon, primary: true },
-  { to: "/notifications", label: "Notifications", icon: NotificationsIcon },
-  { to: "/messages", label: "Messages", icon: MessagesIcon },
+  { to: "/notifications", label: "Notifications", icon: NavBell },
+  { to: "/messages", label: "Chat", icon: NavChat },
 ];
 
 const drawerItems = [
-  { to: "/profile", label: "Profile", icon: ProfileIcon },
-  { to: "/bookmarks", label: "Bookmarks", icon: BookmarksIcon },
-  { to: "/lists", label: "Lists", icon: ListsIcon },
-  { to: "/communities", label: "Communities", icon: CommunitiesIcon },
+  { to: "/profile", label: "Profile", icon: NavProfile },
+  { to: "/follow", label: "Follow", icon: NavFollow },
+  { to: "/history", label: "History", icon: NavBookmark },
+  { to: "/articles", label: "Articles", icon: NavArticle },
+  { to: "/communities", label: "Communities", icon: NavPeople },
   { to: "/notes", label: "Community Notes", icon: NoteIcon },
 ];
 
@@ -416,7 +415,7 @@ export function MobileBottomNav() {
             {({ isActive }) => (
               <>
                 <span className="relative">
-                  <Icon className="w-[26px] h-[26px]" />
+                  <Icon {...(isActive ? { filled: true } : {})} className="w-[26px] h-[26px]" />
                   {to === "/notifications" && unreadCount > 0 ? (
                     <span
                       className="absolute -top-1 -right-2 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center"

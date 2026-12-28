@@ -42,15 +42,11 @@ export function HomePage() {
   return (
     <div>
       <SeoHead title="Home" description="Your Litter timeline." url="/home" />
-      <header className="x-header hidden md:flex">
-        <h1 className="x-title">Home</h1>
-      </header>
-
+      <h1 className="sr-only">Home</h1>
       <div
-        className="x-tabs sticky top-[53px] md:top-[53px] z-10 overflow-x-auto"
+        className="x-tabs sticky top-[53px] md:top-0 z-10 overflow-x-auto"
         role="tablist"
         aria-label="Timeline"
-        style={{ background: "var(--color-bg)" }}
       >
         <button
           type="button"
@@ -59,7 +55,7 @@ export function HomePage() {
           onClick={() => setTab("for-you")}
           className="x-tab shrink-0"
         >
-          For you
+          <span className="x-tab-label">For you</span>
         </button>
         <button
           type="button"
@@ -68,7 +64,7 @@ export function HomePage() {
           onClick={() => setTab("following")}
           className="x-tab shrink-0"
         >
-          Following
+          <span className="x-tab-label">Following</span>
         </button>
         {myCommunities.map((c) => (
           <button
@@ -80,7 +76,7 @@ export function HomePage() {
             className="x-tab shrink-0"
             title={c.name}
           >
-            {c.name}
+            <span className="x-tab-label">{c.name}</span>
           </button>
         ))}
       </div>

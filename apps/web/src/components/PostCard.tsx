@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import type { ApiPost } from "../api";
 import { Avatar, NameWithBadges } from "./Verification";
 import { CommunityNoteCard } from "./CommunityNote";
-import { PostActions } from "./PostActions";
+import { PostActions, PostMenu } from "./PostActions";
 import { CommunitiesIcon, RepostIcon } from "../icons";
 import { PostMediaGrid, PostPoll } from "./PostMedia";
 import { RichText } from "./RichText";
@@ -75,6 +75,7 @@ export function QuotedPost({ post }: { post: ApiPost }) {
         </span>
       </div>
       <p className="mt-1 text-[15px] leading-5 whitespace-pre-wrap">{post.content}</p>
+      <PostMediaGrid media={post.media ?? []} />
     </div>
   );
 }
@@ -238,6 +239,7 @@ export function PostCard({
               @{handle}
             </p>
           </div>
+          <PostMenu post={post} />
         </div>
         {body}
         <p className="mt-3 text-[14px]" style={{ color: "var(--color-text-secondary)" }}>
@@ -320,6 +322,7 @@ export function PostCard({
           >
             {relativeTime(post.createdAt)}
           </Link>
+          <PostMenu post={post} />
         </div>
         {body}
       </div>

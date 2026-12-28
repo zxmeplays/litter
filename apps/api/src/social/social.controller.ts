@@ -154,6 +154,29 @@ export class BookmarksController {
   }
 }
 
+/** What fills the column beside the timeline. */
+@Controller("discover")
+export class DiscoverController {
+  constructor(private readonly social: SocialService) {}
+
+  @Public()
+  @Get("suggestions")
+  async suggestions(@CurrentUser() auth: AuthenticatedUser | null, @Query("limit") limit?: string) {
+    return { users: await this.social.suggestions(auth?.id ?? null, clamp(limit, 3, 30)) };
+  }
+
+  @Public()
+  @Get("trends")
+  async trends(@Query("limit") limit?: string) {
+    return { trends: await this.social.trends(clamp(limit, 5, 30)) };
+  }
+}
+
+function clamp(value: string | undefined, fallback: number, max: number) {
+  const n = Math.floor(Number(value));
+  return n > 0 ? Math.min(n, max) : fallback;
+}
+
 @Controller("search")
 export class SearchController {
   constructor(

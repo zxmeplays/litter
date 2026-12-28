@@ -6,6 +6,7 @@ import { UserDirectoryService, type PresentedUser } from "../users/user-director
 import { NotificationsService } from "../social/notifications.service";
 import { SocialService } from "../social/social.service";
 import { MediaService } from "../media/media.service";
+import { visibleTo } from "./post-audience";
 
 export interface PresentedPost {
   id: string;
@@ -123,6 +124,9 @@ type PostRow = {
  */
 const MAX_THREAD_DEPTH = 20;
 
+/** The sections of a profile. */
+export type ProfileTab = "posts" | "replies" | "reposts" | "media";
+
 /** Posts, stored in Postgres. */
 @Injectable()
 export class PostsService {
@@ -209,7 +213,7 @@ export class PostsService {
         : Promise.resolve(null),
       post.quoteOfId && depth < 1
         ? (this.prisma.post.findFirst({
-            where: { id: post.quoteOfId, deletedAt: null },
+            where: { id: post.quoteOfId, deletedAt: null, ...visibleTo(viewerId) },
             select: POST_SELECT,
           }) as Promise<PostRow | null>)
         : Promise.resolve(null),
@@ -260,9 +264,9 @@ export class PostsService {
   }
 
   /** The post must exist and not be deleted before anything can point at it. */
-  private async requirePost(id: string) {
+  private async requirePost(id: string, viewerId?: string) {
     const post = await this.prisma.post.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, deletedAt: null, ...(viewerId ? visibleTo(viewerId) : {}) },
       select: { id: true, authorId: true },
     });
     if (!post) throw new DirectoryError("POST_NOT_FOUND", `No post ${id} on this instance.`, 404);
@@ -293,11 +297,11 @@ export class PostsService {
     // Replying to and quoting a post are both interactions with its author, so
     // a block stops them the same way it stops a like.
     if (input.replyToId) {
-      const parent = await this.requirePost(input.replyToId);
+      const parent = await this.requirePost(input.replyToId, author.id);
       await this.social.assertNotBlockedBy(author.id, parent.authorId);
     }
     if (input.quoteOfId) {
-      const quoted = await this.requirePost(input.quoteOfId);
+      const quoted = await this.requirePost(input.quoteOfId, author.id);
       await this.social.assertNotBlockedBy(author.id, quoted.authorId);
     }
 
@@ -430,8 +434,8 @@ export class PostsService {
    * readable, so a thread does not turn into holes for everyone else in it.
    * Written once here because four separate read paths need exactly this.
    */
-  private audienceFilter(hidden: string[], suspended: string[] = []) {
-    const clauses: object[] = [];
+  private audienceFilter(viewerId: string | null, hidden: string[], suspended: string[] = []) {
+    const clauses: object[] = [visibleTo(viewerId)];
     if (hidden.length) {
       clauses.push({ NOT: { AND: [{ authorId: { in: hidden } }, { replyToId: null }] } });
     }
@@ -439,7 +443,7 @@ export class PostsService {
     // reader — otherwise a profile reading "suspended" sits above posts by
     // that account still circulating everywhere else.
     if (suspended.length) clauses.push({ authorId: { notIn: suspended } });
-    return clauses.length ? { AND: clauses } : {};
+    return { AND: clauses };
   }
 
   /** Posts by id, in the order given — used by bookmarks, search and communities. */
@@ -450,7 +454,7 @@ export class PostsService {
       this.social.suspendedAuthorIds(),
     ]);
     const posts = (await this.prisma.post.findMany({
-      where: { id: { in: ids }, deletedAt: null, ...this.audienceFilter(hidden, suspended) },
+      where: { id: { in: ids }, deletedAt: null, ...this.audienceFilter(viewerId, hidden, suspended) },
       select: POST_SELECT,
     })) as PostRow[];
     const byId = new Map(posts.map((p) => [p.id, p]));
@@ -478,6 +482,7 @@ export class PostsService {
         deletedAt: null,
         replyToId: null,
         authorId: { in: visible },
+        ...visibleTo(viewerId),
       },
       orderBy: { createdAt: "desc" },
       take: 100,
@@ -505,7 +510,7 @@ export class PostsService {
       throw new DirectoryError("POLL_CLOSED", "This poll has closed.", 409);
     }
     // Voting moves a number on someone else's post, so it is an interaction.
-    const owner = await this.requirePost(postId);
+    const owner = await this.requirePost(postId, userId);
     await this.social.assertNotBlockedBy(userId, owner.authorId);
 
     await this.prisma.$transaction(async (tx) => {
@@ -644,6 +649,7 @@ export class PostsService {
         replyToId: null,
         ...(author ? { author: { username: author } } : {}),
         ...(invisible.length ? { authorId: { notIn: invisible } } : {}),
+        ...visibleTo(viewerId),
       },
       orderBy: { createdAt: "desc" },
       take: 100,
@@ -653,6 +659,63 @@ export class PostsService {
     const presented = await Promise.all(posts.map((p) => this.present(p, viewerId)));
     if (!author) return presented;
 
+    const reposted = await this.repostsBy(author, invisible, viewerId);
+
+    // Their own post that they also reposted would otherwise appear twice.
+    const own = new Set(presented.map((p) => p.id));
+    const merged = [
+      ...presented.map((p) => ({ at: new Date(p.createdAt).getTime(), post: p })),
+      ...reposted.filter((r) => !own.has(r.post.id)),
+    ];
+    merged.sort((a, b) => b.at - a.at);
+    return merged.slice(0, 100).map((m) => m.post);
+  }
+
+  /** One section of a profile. */
+  async profileTab(
+    author: string,
+    tab: ProfileTab,
+    viewerId: string | null,
+  ): Promise<PresentedPost[]> {
+    if (tab === "posts") return this.list(author, viewerId);
+
+    const [hidden, suspended] = await Promise.all([
+      this.social.hiddenAuthorIds(viewerId),
+      this.social.suspendedAuthorIds(),
+    ]);
+    if (tab === "reposts") {
+      const invisible = [...new Set([...hidden, ...suspended])];
+      return (await this.repostsBy(author, invisible, viewerId)).map((r) => r.post);
+    }
+
+    const posts = (await this.prisma.post.findMany({
+      where: {
+        deletedAt: null,
+        author: { username: author },
+        ...(tab === "replies" ? { replyToId: { not: null } } : { media: { some: {} } }),
+        // Stricter than a thread, where a private account's replies stay so the
+        // conversation has no holes: here they would be a list of everything.
+        AND: [visibleTo(viewerId), { authorId: { notIn: [...hidden, ...suspended] } }],
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: POST_SELECT,
+    })) as PostRow[];
+    return Promise.all(posts.map((p) => this.present(p, viewerId)));
+  }
+
+  /** What the caller has liked, newest first. Only ever their own list. */
+  async likedBy(userId: string): Promise<PresentedPost[]> {
+    const likes = await this.prisma.postLike.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: { postId: true },
+    });
+    return this.byIds(likes.map((l) => l.postId), userId);
+  }
+
+  private async repostsBy(author: string, invisible: string[], viewerId: string | null) {
     // On a profile, a repost is something the account did, so it belongs on
     // their timeline — placed by when they reposted it, not when it was
     // written, which is the order the visitor is reading in.
@@ -669,6 +732,7 @@ export class PostsService {
           // account has not approved, nor keep a suspended account in
           // circulation through someone else's profile.
           ...(invisible.length ? { authorId: { notIn: invisible } } : {}),
+          ...visibleTo(viewerId),
         },
       },
       orderBy: { createdAt: "desc" },
@@ -680,7 +744,7 @@ export class PostsService {
       },
     });
 
-    const reposted = await Promise.all(
+    return Promise.all(
       reposts.map(async (r) => ({
         at: r.createdAt.getTime(),
         post: {
@@ -689,15 +753,6 @@ export class PostsService {
         },
       })),
     );
-
-    // Their own post that they also reposted would otherwise appear twice.
-    const own = new Set(presented.map((p) => p.id));
-    const merged = [
-      ...presented.map((p) => ({ at: new Date(p.createdAt).getTime(), post: p })),
-      ...reposted.filter((r) => !own.has(r.post.id)),
-    ];
-    merged.sort((a, b) => b.at - a.at);
-    return merged.slice(0, 100).map((m) => m.post);
   }
 
   /**
@@ -717,6 +772,7 @@ export class PostsService {
         id,
         deletedAt: null,
         ...this.audienceFilter(
+          viewerId,
           await this.social.hiddenAuthorIds(viewerId),
           await this.social.suspendedAuthorIds(),
         ),
@@ -766,7 +822,7 @@ export class PostsService {
         where: {
           id: parentId,
           deletedAt: null,
-          ...this.audienceFilter(hidden, suspended),
+          ...this.audienceFilter(viewerId, hidden, suspended),
         },
         select: POST_SELECT,
       })) as PostRow | null;
@@ -785,13 +841,16 @@ export class PostsService {
 
   /** Direct replies, oldest first, the way a conversation reads. */
   async replies(id: string, viewerId: string | null = null): Promise<PresentedPost[]> {
-    await this.requirePost(id);
+    const post = await this.requirePost(id);
+    // Reading the thread under a post needs the same standing as the post.
+    await this.get(post.id, viewerId);
     const suspended = await this.social.suspendedAuthorIds();
     const posts = (await this.prisma.post.findMany({
       where: {
         replyToId: id,
         deletedAt: null,
         ...(suspended.length ? { authorId: { notIn: suspended } } : {}),
+        ...visibleTo(viewerId),
       },
       orderBy: { createdAt: "asc" },
       take: 200,
@@ -802,7 +861,7 @@ export class PostsService {
 
   /** Idempotent per account: liking twice leaves one like, and unlikes cleanly. */
   async setLike(id: string, userId: string, liked: boolean): Promise<PresentedPost> {
-    const target = await this.requirePost(id);
+    const target = await this.requirePost(id, userId);
     await this.social.assertNotBlockedBy(userId, target.authorId);
     await this.prisma.$transaction(async (tx) => {
       const existing = await tx.postLike.findUnique({
@@ -839,7 +898,7 @@ export class PostsService {
   }
 
   async setRepost(id: string, userId: string, reposted: boolean): Promise<PresentedPost> {
-    const target = await this.requirePost(id);
+    const target = await this.requirePost(id, userId);
     await this.social.assertNotBlockedBy(userId, target.authorId);
     await this.prisma.$transaction(async (tx) => {
       const existing = await tx.postRepost.findUnique({

@@ -16,7 +16,7 @@ export function getStoredPreference(): ThemePreference {
   } catch {
     // private mode
   }
-  return "system";
+  return "dark";
 }
 
 export function resolveTheme(preference: ThemePreference = getStoredPreference()): ResolvedTheme {
@@ -94,7 +94,6 @@ export function applyAccent(color: string) {
   const root = document.documentElement;
   root.style.setProperty("--color-primary", color);
   root.style.setProperty("--color-primary-hover", color);
-  root.style.setProperty("--color-btn", color);
   try {
     localStorage.setItem(ACCENT_KEY, color);
   } catch {

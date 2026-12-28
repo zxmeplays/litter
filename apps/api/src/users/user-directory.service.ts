@@ -64,6 +64,7 @@ export interface PresentedUser {
   birthday: string | null;
   followingCount: number;
   followersCount: number;
+  postsCount: number;
   automatedBy: { username: string; displayName: string } | null;
   automatedPending: boolean;
   /** Set only while suspended, so the admin list can show why and until when. */
@@ -243,7 +244,7 @@ export class UserDirectoryService implements OnModuleInit {
     const type = effectiveVerification(user.verification, Boolean(user.affiliatedToId));
     const presentation = verificationPresentation(type);
 
-    const [parent, affiliateCount, followingCount, followersCount, automatedBy] = await Promise.all([
+    const [parent, affiliateCount, followingCount, followersCount, postsCount, automatedBy] = await Promise.all([
       user.affiliatedToId
         ? (this.prisma.user.findUnique({
             where: { id: user.affiliatedToId },
@@ -253,6 +254,7 @@ export class UserDirectoryService implements OnModuleInit {
       this.prisma.user.count({ where: { affiliatedToId: user.id } }),
       this.prisma.follow.count({ where: { followerId: user.id } }),
       this.prisma.follow.count({ where: { followingId: user.id } }),
+      this.prisma.post.count({ where: { authorId: user.id, deletedAt: null, visibility: "PUBLIC" } }),
       user.automatedById && !user.automatedPending
         ? this.prisma.user.findUnique({
             where: { id: user.automatedById },
@@ -302,6 +304,7 @@ export class UserDirectoryService implements OnModuleInit {
       birthday: user.birthday ? user.birthday.toISOString().slice(0, 10) : null,
       followingCount,
       followersCount,
+      postsCount,
       automatedBy: automatedBy ?? null,
       automatedPending: Boolean(user.automatedPending),
       createdAt: user.createdAt.toISOString(),
@@ -414,6 +417,7 @@ export class UserDirectoryService implements OnModuleInit {
       birthday: null,
       followingCount: 0,
       followersCount: 0,
+      postsCount: 0,
       automatedBy: null,
       automatedPending: false,
       createdAt: user.createdAt.toISOString(),

@@ -6,8 +6,7 @@ import { PostCard } from "../components/PostCard";
 import { PageLoader } from "../components/LoadingSpinner";
 
 /**
- * Posts that mention a hashtag. Matching is plain substring search on content
- * until a dedicated hashtag index exists.
+ * Posts that mention a hashtag: a text search, narrowed to the whole tag.
  */
 export function HashtagPage() {
   const { tag } = useParams();
@@ -16,12 +15,15 @@ export function HashtagPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["hashtag", normalized],
-    queryFn: () => api.listPosts(),
+    queryFn: () => api.search(`#${normalized}`),
     enabled: Boolean(normalized),
   });
 
   const posts = (data?.posts ?? []).filter((p) =>
-    new RegExp(`#${normalized}\\b`, "i").test(p.content),
+    p.content
+      .toLowerCase()
+      .match(/#[\p{L}\p{N}_]+/gu)
+      ?.includes(`#${normalized.toLowerCase()}`),
   );
 
   return (

@@ -72,6 +72,20 @@ export interface ApiPost {
   community: { slug: string; name: string; avatarUrl: string | null } | null;
 }
 
+export interface ApiArticle {
+  id: string;
+  title: string;
+  /** The whole text on the article's own page; the opening in lists. */
+  body: string;
+  coverUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+  author: ApiUser | null;
+  mine: boolean;
+}
+
+export type ProfileTab = "posts" | "replies" | "reposts" | "media";
+
 export interface ApiCommunity {
   id: string;
   slug: string;
@@ -284,6 +298,7 @@ export interface ApiUser {
   isProtected?: boolean;
   followingCount?: number;
   followersCount?: number;
+  postsCount?: number;
   automatedBy?: { username: string; displayName: string } | null;
   automatedPending?: boolean;
   /** Present only while suspended: why, since when, and until when. */
@@ -640,6 +655,25 @@ export const api = {
   createNote: (body: { postId: string; body: string; classification?: string; sourceUrl?: string }) =>
     request<{ note: ApiNote }>("/notes", { method: "POST", body: JSON.stringify(body) }),
 
+  // Discover
+  suggestions: (limit: number) => request<{ users: ApiUser[] }>(`/discover/suggestions?limit=${limit}`),
+  trends: (limit: number) =>
+    request<{ trends: { tag: string; posts: number }[] }>(`/discover/trends?limit=${limit}`),
+
+  // Articles
+  articles: (author?: string) =>
+    request<{ articles: ApiArticle[] }>(
+      `/articles${author ? `?author=${encodeURIComponent(author)}` : ""}`,
+    ),
+  article: (id: string) => request<{ article: ApiArticle }>(`/articles/${encodeURIComponent(id)}`),
+  saveArticle: (body: { title: string; body: string; coverUrl: string | null }, id?: string) =>
+    request<{ article: ApiArticle }>(`/articles${id ? `/${encodeURIComponent(id)}` : ""}`, {
+      method: id ? "PUT" : "POST",
+      body: JSON.stringify(body),
+    }),
+  deleteArticle: (id: string) =>
+    request<{ deleted: boolean }>(`/articles/${encodeURIComponent(id)}`, { method: "DELETE" }),
+
   // Search
   search: (q: string) =>
     request<{ query: string; users: ApiUser[]; posts: ApiPost[] }>(
@@ -651,6 +685,9 @@ export const api = {
 
   listPosts: (author?: string) =>
     request<{ posts: ApiPost[] }>(`/posts${author ? `?author=${encodeURIComponent(author)}` : ""}`),
+  profilePosts: (author: string, tab: ProfileTab) =>
+    request<{ posts: ApiPost[] }>(`/posts?author=${encodeURIComponent(author)}&tab=${tab}`),
+  myLikes: () => request<{ posts: ApiPost[] }>("/posts/likes/mine"),
   getPost: (id: string) => request<{ post: ApiPost }>(`/posts/${encodeURIComponent(id)}`),
   // The author is the signed-in account, taken from the session server-side.
   createPost: (

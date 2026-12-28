@@ -50,7 +50,7 @@ export function MessagesPage() {
     return (
       <div>
         <header className="x-header">
-          <h1 className="x-title">Messages</h1>
+          <h1 className="x-title">Chat</h1>
         </header>
         <div className="empty-state">
           <h2>Sign in to see your messages</h2>
@@ -66,7 +66,7 @@ export function MessagesPage() {
   return (
     <div>
       <header className="x-header justify-between">
-        <h1 className="x-title">Messages</h1>
+        <h1 className="x-title">Chat</h1>
         <button
           type="button"
           className="icon-btn"

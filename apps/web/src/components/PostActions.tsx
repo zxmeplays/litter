@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ReplyIcon, RepostIcon, LikeIcon, ShareIcon, QuoteIcon, BookmarksIcon, MoreIcon } from "../icons";
+import { QuoteIcon, MoreIcon } from "../icons";
+import { ActLike, ActReply, ActRepost, ActShare, NavBookmark } from "../icons/nav";
 import { api, ApiError, type ApiPost } from "../api";
 import { useSession } from "../hooks/useSession";
 
@@ -89,25 +90,9 @@ export function PostActions({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [repostOpen, setRepostOpen] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const repostRef = useRef<HTMLDivElement>(null);
-  const moreRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!moreOpen) return;
-    const onDoc = (event: MouseEvent) => {
-      if (moreRef.current && !moreRef.current.contains(event.target as Node)) setMoreOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setMoreOpen(false);
-    document.addEventListener("mousedown", onDoc);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDoc);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [moreOpen]);
 
   useEffect(() => {
     if (!repostOpen) return;
@@ -153,15 +138,6 @@ export function PostActions({
     onError: (e) => setError(e instanceof ApiError ? e.message : "Could not save that."),
   });
 
-  const remove = useMutation({
-    mutationFn: () => api.deletePost(post.id),
-    onSuccess: () => {
-      settle();
-      queryClient.invalidateQueries({ queryKey: ["bookmarks"] });
-    },
-    onError: (e) => setError(e instanceof ApiError ? e.message : "Could not delete that."),
-  });
-
   const requireSession = () => {
     if (isAuthenticated) return true;
     navigate("/login");
@@ -192,7 +168,7 @@ export function PostActions({
         onClick={() => requireSession() && onReply(post)}
       >
         <span className="icon-btn group-hover:bg-[color-mix(in_srgb,var(--color-primary)_12%,transparent)]">
-          <ReplyIcon style={iconStyle} />
+          <ActReply style={iconStyle} />
         </span>
         {count(post.replyCount)}
       </Action>
@@ -208,7 +184,7 @@ export function PostActions({
           onClick={() => requireSession() && setRepostOpen((o) => !o)}
         >
           <span className="icon-btn group-hover:bg-[color-mix(in_srgb,#00ba7c_12%,transparent)]">
-            <RepostIcon style={iconStyle} />
+            <ActRepost filled={post.repostedByViewer} style={iconStyle} />
           </span>
           {count(post.repostCount + post.quoteCount)}
         </Action>
@@ -234,7 +210,7 @@ export function PostActions({
                 repost.mutate(!post.repostedByViewer);
               }}
             >
-              <RepostIcon className="w-[18px] h-[18px]" />
+              <ActRepost className="w-[18px] h-[18px]" />
               {post.repostedByViewer ? "Undo repost" : "Repost"}
             </button>
             <button
@@ -265,7 +241,7 @@ export function PostActions({
         onClick={() => requireSession() && like.mutate(!post.likedByViewer)}
       >
         <span className="icon-btn group-hover:bg-[color-mix(in_srgb,#f91880_12%,transparent)]">
-          <LikeIcon style={iconStyle} />
+          <ActLike filled={post.likedByViewer} style={iconStyle} />
         </span>
         {count(post.likeCount)}
       </Action>
@@ -278,7 +254,7 @@ export function PostActions({
         onClick={() => requireSession() && bookmark.mutate(!post.bookmarkedByViewer)}
       >
         <span className="icon-btn group-hover:bg-[color-mix(in_srgb,var(--color-primary)_12%,transparent)]">
-          <BookmarksIcon style={iconStyle} />
+          <NavBookmark filled={post.bookmarkedByViewer} style={iconStyle} />
         </span>
       </Action>
 
@@ -297,54 +273,90 @@ export function PostActions({
         }}
       >
         <span className="icon-btn group-hover:bg-[color-mix(in_srgb,var(--color-primary)_12%,transparent)]">
-          <ShareIcon style={iconStyle} />
+          <ActShare style={iconStyle} />
         </span>
         {copied ? <span className="text-[13px]">Copied</span> : null}
       </Action>
 
-      {post.deletableByViewer ? (
-        <div className="relative" ref={moreRef}>
-          <Action
-            label="More options for this post"
-            hoverColor="var(--color-danger, #f91880)"
-            onClick={() => setMoreOpen((o) => !o)}
-          >
-            <span className="icon-btn group-hover:bg-[color-mix(in_srgb,#f91880_12%,transparent)]">
-              <MoreIcon style={iconStyle} />
-            </span>
-          </Action>
-          {moreOpen ? (
-            <div
-              role="menu"
-              className="absolute right-0 bottom-full mb-1 w-[200px] rounded-2xl border shadow-xl z-[200] overflow-hidden animate-pop-in"
-              style={{
-                background: "var(--color-bg)",
-                borderColor: "var(--color-border)",
-                boxShadow: "0 0 15px rgba(0,0,0,0.2)",
-              }}
-            >
-              <button
-                type="button"
-                role="menuitem"
-                className="flex items-center gap-3 w-full px-4 py-3 text-left text-[15px] font-bold hover:bg-[var(--color-bg-secondary)]"
-                style={{ color: "var(--color-danger, #f91880)" }}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setMoreOpen(false);
-                  remove.mutate();
-                }}
-              >
-                Delete post
-              </button>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
       {error ? (
         <span role="alert" className="sr-only">
           {error}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** The "…" at the top right of your own posts. */
+export function PostMenu({ post }: { post: ApiPost }) {
+  const queryClient = useQueryClient();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDoc = (event: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(event.target as Node)) setMoreOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setMoreOpen(false);
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [moreOpen]);
+
+  const remove = useMutation({
+    mutationFn: () => api.deletePost(post.id),
+    onSuccess: () => {
+      for (const key of ["posts", "post", "replies", "bookmarks", "search", "hashtag", "user"]) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
+    },
+  });
+
+  if (!post.deletableByViewer) return null;
+  return (
+    <div className="relative ml-auto shrink-0 -my-2 -mr-2" ref={moreRef} onClick={(event) => event.stopPropagation()}>
+      <Action
+        label="More options for this post"
+        hoverColor="var(--color-primary)"
+        onClick={() => setMoreOpen((o) => !o)}
+      >
+        <span className="icon-btn group-hover:bg-[color-mix(in_srgb,var(--color-primary)_12%,transparent)]">
+          <MoreIcon className="w-[18px] h-[18px]" />
+        </span>
+      </Action>
+      {moreOpen ? (
+        <div
+          role="menu"
+          className="absolute right-0 top-full w-[200px] rounded-2xl border shadow-xl z-[200] overflow-hidden animate-pop-in"
+          style={{
+            background: "var(--color-bg)",
+            borderColor: "var(--color-border)",
+            boxShadow: "0 0 15px rgba(0,0,0,0.2)",
+          }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className="flex items-center gap-3 w-full px-4 py-3 text-left text-[15px] font-bold hover:bg-[var(--color-bg-secondary)]"
+            style={{ color: "var(--color-danger, #f91880)" }}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setMoreOpen(false);
+              remove.mutate();
+            }}
+          >
+            Delete post
+          </button>
+        </div>
+      ) : null}
+      {remove.isError ? (
+        <span role="alert" className="absolute right-2 top-full whitespace-nowrap text-[13px]" style={{ color: "var(--color-danger)" }}>
+          Could not delete that.
         </span>
       ) : null}
     </div>

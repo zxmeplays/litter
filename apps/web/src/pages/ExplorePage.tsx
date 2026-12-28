@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { SearchIcon } from "../icons";
@@ -6,6 +6,7 @@ import { api } from "../api";
 import { PostCard } from "../components/PostCard";
 import { ComposerModal, type ComposerTarget } from "../components/ComposerModal";
 import { Avatar, NameWithBadges } from "../components/Verification";
+import { TrendsList } from "../components/Discover";
 import { TimelineSkeleton } from "../components/LoadingSpinner";
 
 const tabs = [
@@ -24,6 +25,8 @@ export function ExplorePage() {
   const [params, setParams] = useSearchParams();
   const query = params.get("q") ?? "";
   const [draft, setDraft] = useState(query);
+  // A search opened from elsewhere on the page has to reach the box too.
+  useEffect(() => setDraft(query), [query]);
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("top");
   const [composing, setComposing] = useState<ComposerTarget>(null);
 
@@ -78,20 +81,14 @@ export function ExplorePage() {
               onClick={() => setTab(t.id)}
               className="x-tab"
             >
-              {t.label}
+              <span className="x-tab-label">{t.label}</span>
             </button>
           ))}
         </div>
       ) : null}
 
       {!query ? (
-        <div className="empty-state">
-          <h2>Search Litter</h2>
-          <p>
-            Find accounts by name or handle, and posts by what they say. Matching is plain and
-            literal — there is no ranking model deciding what you get to see.
-          </p>
-        </div>
+        <TrendsList />
       ) : isLoading ? (
         <TimelineSkeleton rows={3} />
       ) : nothing ? (

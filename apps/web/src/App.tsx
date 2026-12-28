@@ -7,7 +7,9 @@ import { HomePage } from "./pages/HomePage";
 import { ExplorePage } from "./pages/ExplorePage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { MessagesPage, ConversationPage } from "./pages/MessagesPage";
-import { BookmarksPage } from "./pages/BookmarksPage";
+import { HistoryPage } from "./pages/HistoryPage";
+import { FollowPage } from "./pages/FollowPage";
+import { ArticlesPage, ArticlePage, ArticleEditorPage } from "./pages/ArticlesPage";
 import { ListsPage } from "./pages/ListsPage";
 import { CommunitiesPage } from "./pages/CommunitiesPage";
 import { CommunityPage } from "./pages/CommunityPage";
@@ -143,7 +145,14 @@ export default function App() {
         <Route path="/explore" element={<ExplorePage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/messages" element={<MessagesPage />} />
-        <Route path="/bookmarks" element={<BookmarksPage />} />
+        <Route path="/bookmarks" element={<Navigate to="/history" replace />} />
+        <Route path="/history" element={<HistoryPage tab="bookmarks" />} />
+        <Route path="/history/likes" element={<HistoryPage tab="likes" />} />
+        <Route path="/follow" element={<FollowPage />} />
+        <Route path="/articles" element={<ArticlesPage />} />
+        <Route path="/articles/new" element={<ArticleEditorPage key="new" />} />
+        <Route path="/articles/:id" element={<ArticlePage />} />
+        <Route path="/articles/:id/edit" element={<ArticleEditorPage />} />
         <Route path="/notes" element={<CommunityNotesPage />} />
         <Route path="/lists" element={<ListsPage />} />
         <Route path="/communities" element={<CommunitiesPage />} />

@@ -31,10 +31,10 @@ export function FollowListPage({ mode }: { mode: "followers" | "following" }) {
 
       <div className="x-tabs sticky top-[53px] z-10" aria-label="Follows">
         <NavLink to={`/${username}/followers`} className="x-tab" aria-selected={mode === "followers"}>
-          Followers
+          <span className="x-tab-label">Followers</span>
         </NavLink>
         <NavLink to={`/${username}/following`} className="x-tab" aria-selected={mode === "following"}>
-          Following
+          <span className="x-tab-label">Following</span>
         </NavLink>
       </div>
 

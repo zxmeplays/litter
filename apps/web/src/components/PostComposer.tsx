@@ -39,8 +39,13 @@ function localInputValue(date: Date) {
 export function PostComposer({
   placeholder = "What's happening?",
   onPosted,
+  autoFocus = false,
+  bordered = true,
 }: {
   placeholder?: string;
+  autoFocus?: boolean;
+  /** Off in the dialog, where there is nothing under it to be separated from. */
+  bordered?: boolean;
   onPosted?: () => void;
 }) {
   const { active } = useSession();
@@ -69,8 +74,8 @@ export function PostComposer({
 
   // The rail's Post button links to #composer; focus it on arrival.
   useEffect(() => {
-    if (window.location.hash === "#composer") box.current?.focus();
-  }, []);
+    if (autoFocus || window.location.hash === "#composer") box.current?.focus();
+  }, [autoFocus]);
 
   // Object URLs are only valid while the page lives; release them with it.
   useEffect(
@@ -166,7 +171,7 @@ export function PostComposer({
   if (!active) return null;
 
   return (
-    <div className="flex gap-3 px-4 py-3 border-b" style={{ borderColor: "var(--color-border)" }}>
+    <div className={`flex gap-3 px-4 py-3 ${bordered ? "border-b" : ""}`} style={{ borderColor: "var(--color-border)" }}>
       <Avatar
         shape={active.avatarShape}
         size={40}

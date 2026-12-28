@@ -148,13 +148,16 @@ export interface InstanceInfo {
 export const ROUTE_SEGMENTS: readonly string[] = [
   "about",
   "admin",
+  "articles",
   "bookmarks",
   // The community shortcut, /c/:slug.
   "c",
   "communities",
   "docs",
   "explore",
+  "follow",
   "hashtag",
+  "history",
   "home",
   "lists",
   "login",

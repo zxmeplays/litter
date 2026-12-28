@@ -1,3 +1,4 @@
+import { visibleTo } from "../posts/post-audience";
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service";
 import { UserDirectoryService, type PresentedUser } from "../users/user-directory.service";
@@ -145,9 +146,26 @@ export class NotificationsService {
       select: { blockerId: true },
     });
     const blockers = new Set(blockedBy.map((b) => b.blockerId));
+    // Mentioning someone in a post they may not read must not tell them about it.
+    const post = await this.prisma.post.findUnique({
+      where: { id: postId },
+      select: { visibility: true },
+    });
+    const mutuals =
+      post && post.visibility !== "PUBLIC"
+        ? await this.prisma.user.findMany({
+            where: {
+              id: { in: users.map((u) => u.id) },
+              followers: { some: { followerId: actorId } },
+              follows: { some: { followingId: actorId } },
+            },
+            select: { id: true },
+          })
+        : users;
+    const allowed = new Set(mutuals.map((u) => u.id));
     await Promise.all(
       users
-        .filter((u) => !blockers.has(u.id))
+        .filter((u) => allowed.has(u.id) && !blockers.has(u.id))
         .map((u) => this.record({ recipientId: u.id, actorId, type: "MENTION", postId })),
     );
   }
@@ -177,7 +195,7 @@ export class NotificationsService {
         : Promise.resolve([]),
       postIds.length
         ? this.prisma.post.findMany({
-            where: { id: { in: postIds } },
+            where: { id: { in: postIds }, ...visibleTo(userId) },
             select: { id: true, content: true, author: { select: { username: true } } },
           })
         : Promise.resolve([]),

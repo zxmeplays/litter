@@ -3,6 +3,7 @@ import { SocialService } from "./social.service";
 import { NotificationsService } from "./notifications.service";
 import {
   BookmarksController,
+  DiscoverController,
   FollowController,
   NotificationsController,
   SearchController,
@@ -19,7 +20,7 @@ import { PostsModule } from "../posts/posts.module";
  */
 @Module({
   imports: [UsersModule, forwardRef(() => PostsModule)],
-  controllers: [FollowController, NotificationsController, BookmarksController, SearchController],
+  controllers: [DiscoverController, FollowController, NotificationsController, BookmarksController, SearchController],
   providers: [SocialService, NotificationsService],
   exports: [SocialService, NotificationsService],
 })

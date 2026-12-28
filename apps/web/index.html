@@ -8,20 +8,20 @@
     <title>Litter</title>
     <script>
       // Apply theme before first paint (mirrors resolveTheme in src/theme.ts).
-      // Preference: light | dark | system (default system).
+      // Preference: light | dark | system (default dark).
       (function () {
         try {
           var accent = localStorage.getItem("litter_accent");
           if (accent) {
             document.documentElement.style.setProperty("--color-primary", accent);
             document.documentElement.style.setProperty("--color-primary-hover", accent);
-            document.documentElement.style.setProperty("--color-btn", accent);
           }
           var saved = localStorage.getItem("litter:theme");
           var dark;
           if (saved === "dark") dark = true;
           else if (saved === "light") dark = false;
-          else dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          else if (saved === "system") dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          else dark = true;
           document.documentElement.classList.toggle("dark", dark);
           document
             .querySelector('meta[name="theme-color"]')
