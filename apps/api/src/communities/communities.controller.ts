@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpException, Param, Patch, Post, Put, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpException, Param, Patch, Post, Put, Query } from "@nestjs/common";
 import { IsBoolean, IsIn, IsOptional, IsString, Length } from "class-validator";
 import { CommunitiesService, type CommunityJoinMode } from "./communities.service";
 import { DirectoryError } from "../users/directory-error";
@@ -114,6 +114,12 @@ export class CommunitiesController {
     return this.unwrap(async () => ({
       community: await this.communities.update(slug, auth.id, body),
     }));
+  }
+
+  /** Owner only, and permanent. */
+  @Delete(":slug")
+  async remove(@Param("slug") slug: string, @CurrentUser() auth: AuthenticatedUser) {
+    return this.unwrap(() => this.communities.remove(slug, auth.id));
   }
 
   @Public()

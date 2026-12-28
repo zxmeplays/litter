@@ -301,6 +301,27 @@ export class CommunitiesService {
     return this.get(slug, userId);
   }
 
+  /**
+   * Delete a community for good. Members, roles and requests go with it; posts
+   * belong to their authors, so they stay and only lose the community label.
+   */
+  async remove(slug: string, actorId: string) {
+    const community = await this.prisma.community.findUnique({
+      where: { slug },
+      select: { id: true, ownerId: true },
+    });
+    if (!community) throw new DirectoryError("COMMUNITY_NOT_FOUND", `No community ${slug}.`, 404);
+    if (community.ownerId !== actorId) {
+      throw new DirectoryError("FORBIDDEN", "Only the owner can delete this community.", 403);
+    }
+    await this.prisma.$transaction([
+      // Not a database relation, so these would otherwise point at nothing.
+      this.prisma.notification.deleteMany({ where: { communityId: community.id } }),
+      this.prisma.community.delete({ where: { id: community.id } }),
+    ]);
+    return { deleted: true as const };
+  }
+
   async update(
     slug: string,
     actorId: string,

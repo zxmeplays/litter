@@ -604,6 +604,8 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
+  deleteCommunity: (slug: string) =>
+    request<{ deleted: true }>(`/communities/${encodeURIComponent(slug)}`, { method: "DELETE" }),
   communityJoinRequests: (slug: string) =>
     request<{ requests: ApiCommunityJoinRequest[] }>(
       `/communities/${encodeURIComponent(slug)}/join-requests`,

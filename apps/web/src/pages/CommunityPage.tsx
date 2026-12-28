@@ -160,6 +160,13 @@ export function CommunityPage() {
               joinMode={community.joinMode ?? "OPEN"}
               verification={community.verification ?? "NONE"}
               onClose={() => setSettingsOpen(false)}
+              name={community.name}
+              onDeleted={() => {
+                navigate("/communities", { replace: true });
+                qc.removeQueries({ queryKey: ["community", slug] });
+                qc.removeQueries({ queryKey: ["community-posts", slug] });
+                qc.invalidateQueries();
+              }}
               onSaved={() => {
                 setSettingsOpen(false);
                 qc.invalidateQueries({ queryKey: ["community", slug] });
@@ -178,16 +185,20 @@ function CommunitySettingsModal({
   bannerUrl,
   joinMode: initialJoinMode = "OPEN",
   verification: initialVerification = "NONE",
+  name,
   onClose,
   onSaved,
+  onDeleted,
 }: {
   slug: string;
+  name: string;
   avatarUrl?: string | null;
   bannerUrl?: string | null;
   joinMode?: "OPEN" | "REQUEST";
   verification?: "NONE" | "STANDARD";
   onClose: () => void;
   onSaved: () => void;
+  onDeleted: () => void;
 }) {
   const [avatar, setAvatar] = useState(avatarUrl ?? "");
   const [banner, setBanner] = useState(bannerUrl ?? "");
@@ -195,6 +206,7 @@ function CommunitySettingsModal({
   const [verification, setVerification] = useState<"NONE" | "STANDARD">(initialVerification);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   return (
     <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[8vh] px-4 animate-backdrop overscroll-contain-y">
@@ -302,6 +314,50 @@ function CommunitySettingsModal({
           <button type="submit" className="btn btn-primary" disabled={saving}>
             {saving ? "Saving…" : "Save"}
           </button>
+        </div>
+
+        <div className="mt-4 pt-4 border-t" style={{ borderColor: "var(--color-border)" }}>
+          {confirming ? (
+            <>
+              <p className="text-[14px] mb-3">
+                Delete {name}? This can’t be undone. Members lose the community, and its posts stay on
+                their authors’ profiles.
+              </p>
+              <div className="flex justify-end gap-2">
+                <button type="button" className="btn btn-outline" onClick={() => setConfirming(false)}>
+                  Keep it
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ color: "var(--color-danger)" }}
+                  disabled={saving}
+                  onClick={async () => {
+                    setSaving(true);
+                    setError(null);
+                    try {
+                      await api.deleteCommunity(slug);
+                      onDeleted();
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Could not delete");
+                      setSaving(false);
+                    }
+                  }}
+                >
+                  Yes, delete
+                </button>
+              </div>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ color: "var(--color-danger)" }}
+              onClick={() => setConfirming(true)}
+            >
+              Delete community
+            </button>
+          )}
         </div>
       </form>
     </div>
