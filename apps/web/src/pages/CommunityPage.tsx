@@ -5,7 +5,8 @@ import { api } from "../api";
 import { PostCard } from "../components/PostCard";
 import { PageLoader } from "../components/LoadingSpinner";
 import { useSession } from "../hooks/useSession";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { PROFILE_IMAGE_ACCEPT, previewUrl, validateProfileImage } from "../lib/profileMedia";
 
 export function CommunityPage() {
   const { slug } = useParams();
@@ -64,7 +65,7 @@ export function CommunityPage() {
           </div>
           <div className="px-4 pb-3 relative z-[1]">
             <div className="flex justify-between items-start">
-              <div className="profile-avatar-overlap -mt-[40px]">
+              <div className="profile-avatar-overlap -mt-[40px] shrink-0">
                 <img
                   src={community.avatarUrl || "/assets/default-avatar.svg"}
                   alt=""
@@ -72,7 +73,7 @@ export function CommunityPage() {
                   style={{ borderColor: "var(--color-bg)", background: "var(--color-bg-secondary)" }}
                 />
               </div>
-              <div className="flex gap-2 pt-3">
+              <div className="flex flex-wrap justify-end gap-2 pt-3">
                 {isOwner ? (
                   <button type="button" className="btn btn-outline" onClick={() => setSettingsOpen(true)}>
                     Settings
@@ -179,6 +180,76 @@ export function CommunityPage() {
   );
 }
 
+type Picture = { url: string | null; file: File | null };
+
+/** One picture: what it looks like now, with ways to swap it or take it off. */
+function PictureField({
+  kind,
+  label,
+  value,
+  onChange,
+  onProblem,
+}: {
+  kind: "avatar" | "banner";
+  label: string;
+  value: Picture;
+  onChange: (next: Picture) => void;
+  onProblem: (message: string | null) => void;
+}) {
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!value.file) {
+      setPreview(null);
+      return;
+    }
+    const url = previewUrl(value.file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [value.file]);
+  const shown = preview ?? value.url;
+  const shape = kind === "avatar" ? "w-14 h-14 rounded-xl" : "w-28 h-14 rounded-lg";
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 mb-4">
+      {shown ? (
+        <img src={shown} alt="" className={`${shape} object-cover shrink-0`} />
+      ) : (
+        <div className={`${shape} shrink-0`} style={{ background: "var(--color-bg-secondary)" }} />
+      )}
+      <span className="font-bold text-[15px] flex-1">{label}</span>
+      <div className="flex gap-2">
+        <label className="btn btn-outline cursor-pointer">
+          {shown ? "Change" : "Upload"}
+          <input
+            type="file"
+            className="sr-only"
+            aria-label={`Choose a ${label.toLowerCase()}`}
+            accept={PROFILE_IMAGE_ACCEPT}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              const checked = validateProfileImage(file, kind);
+              onProblem(checked.ok ? null : checked.error);
+              if (checked.ok) onChange({ url: value.url, file: checked.file });
+            }}
+          />
+        </label>
+        {shown ? (
+          <button
+            type="button"
+            className="btn btn-outline"
+            aria-label={`Remove ${label.toLowerCase()}`}
+            onClick={() => onChange({ url: null, file: null })}
+          >
+            Remove
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function CommunitySettingsModal({
   slug,
   avatarUrl,
@@ -200,8 +271,8 @@ function CommunitySettingsModal({
   onSaved: () => void;
   onDeleted: () => void;
 }) {
-  const [avatar, setAvatar] = useState(avatarUrl ?? "");
-  const [banner, setBanner] = useState(bannerUrl ?? "");
+  const [avatar, setAvatar] = useState<Picture>({ url: avatarUrl ?? null, file: null });
+  const [banner, setBanner] = useState<Picture>({ url: bannerUrl ?? null, file: null });
   const [joinMode, setJoinMode] = useState<"OPEN" | "REQUEST">(initialJoinMode);
   const [verification, setVerification] = useState<"NONE" | "STANDARD">(initialVerification);
   const [error, setError] = useState<string | null>(null);
@@ -219,9 +290,13 @@ function CommunitySettingsModal({
           setSaving(true);
           setError(null);
           try {
+            const [newAvatar, newBanner] = await Promise.all([
+              avatar.file ? api.uploadMedia(avatar.file, "avatar").then((m) => m.url) : avatar.url,
+              banner.file ? api.uploadMedia(banner.file, "banner").then((m) => m.url) : banner.url,
+            ]);
             await api.updateCommunity(slug, {
-              avatarUrl: avatar || null,
-              bannerUrl: banner || null,
+              avatarUrl: newAvatar,
+              bannerUrl: newBanner,
               joinMode,
               verification,
             });
@@ -235,10 +310,8 @@ function CommunitySettingsModal({
       >
         <h2 className="text-[20px] font-extrabold mb-4">Community settings</h2>
 
-        <label className="x-label">Avatar URL</label>
-        <input className="x-field mb-3" value={avatar} onChange={(e) => setAvatar(e.target.value)} />
-        <label className="x-label">Banner URL</label>
-        <input className="x-field mb-3" value={banner} onChange={(e) => setBanner(e.target.value)} />
+        <PictureField kind="avatar" label="Picture" value={avatar} onChange={setAvatar} onProblem={setError} />
+        <PictureField kind="banner" label="Banner" value={banner} onChange={setBanner} onProblem={setError} />
 
         <h3 className="text-[15px] font-bold mt-4 mb-2">Who can join</h3>
         <fieldset className="space-y-2 mb-4">
