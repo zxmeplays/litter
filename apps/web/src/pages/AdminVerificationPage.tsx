@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { VERIFICATION_TYPES, verificationPresentation, type VerificationType } from "@litter/shared";
 import { api, ApiError, type ApiUser } from "../api";
-import { Avatar, NameWithBadges, VerifiedBadge } from "../components/Verification";
+import { Avatar, NameWithBadges } from "../components/Verification";
 
 export function AdminVerificationPage() {
   const queryClient = useQueryClient();
@@ -145,7 +145,6 @@ function AccountRow({
         </p>
 
         <p className="mt-1 text-[13px] flex items-center gap-1.5" style={{ color: "var(--color-text-secondary)" }}>
-          <VerifiedBadge type={user.effectiveVerification} className="w-3.5 h-3.5" />
           {verificationPresentation(user.effectiveVerification).label}
           {user.verification !== user.effectiveVerification ? ` (granted: ${user.verification})` : null}
           {` · ${user.avatarShape} avatar`}

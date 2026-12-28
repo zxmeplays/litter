@@ -2,7 +2,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeftIcon } from "../icons";
 import { api, ApiError } from "../api";
-import { Avatar, NameWithBadges, VerifiedBadge } from "../components/Verification";
+import { Avatar, NameWithBadges } from "../components/Verification";
 
 /** The accounts a verified organisation has affiliated. */
 export function AffiliatesPage() {
@@ -52,10 +52,6 @@ export function AffiliatesPage() {
             <Link to={`/${org.username}`} className="font-bold hover:underline">
               <NameWithBadges displayName={org.displayName} verification={org.effectiveVerification} />
             </Link>
-            <p className="text-[13px] flex items-center gap-1.5" style={{ color: "var(--color-text-secondary)" }}>
-              <VerifiedBadge type={org.effectiveVerification} className="w-3.5 h-3.5" />
-              {org.verificationLabel}
-            </p>
           </div>
         </div>
       ) : null}
@@ -100,14 +96,6 @@ export function AffiliatesPage() {
                     @{user.username}
                   </p>
                   {user.bio ? <p className="text-[15px] mt-0.5">{user.bio}</p> : null}
-                  <p
-                    className="text-[13px] mt-1 flex items-center gap-1.5"
-                    style={{ color: "var(--color-text-secondary)" }}
-                  >
-                    <VerifiedBadge type={user.effectiveVerification} className="w-3.5 h-3.5" />
-                    {user.verificationLabel}
-                    {user.verification !== user.effectiveVerification ? " through this affiliation" : null}
-                  </p>
                 </div>
               </Link>
             </li>

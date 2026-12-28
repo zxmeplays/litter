@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftIcon } from "../icons";
 import { api, ApiError } from "../api";
-import { Avatar, NameWithBadges, VerifiedBadge } from "../components/Verification";
+import { Avatar, NameWithBadges } from "../components/Verification";
 import { PostCard } from "../components/PostCard";
 import { EditProfileModal } from "../components/EditProfileModal";
 import { ComposerModal, type ComposerTarget } from "../components/ComposerModal";
@@ -217,17 +217,6 @@ export function ProfilePage() {
                 <a href={`/${user.automatedBy.username}`} className="link">
                   @{user.automatedBy.username}
                 </a>
-              </p>
-            ) : null}
-
-            {user && user.effectiveVerification !== "NONE" ? (
-              <p
-                className="mt-3 text-[14px] flex items-center gap-1.5"
-                style={{ color: "var(--color-text-secondary)" }}
-              >
-                <VerifiedBadge type={user.effectiveVerification} className="w-4 h-4" />
-                {user.verificationLabel}
-                {user.verification === "NONE" && user.affiliatedTo ? " through affiliation" : null}
               </p>
             ) : null}
 
