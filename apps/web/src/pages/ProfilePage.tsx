@@ -18,8 +18,12 @@ import { SeoHead } from "../components/SeoHead";
 import { SuspendedProfile } from "../components/SuspendedProfile";
 import { NotFoundPage } from "./NotFoundPage";
 import { RESERVED_USERNAMES } from "@litter/shared";
+import { AffiliatesList } from "../components/AffiliatesList";
 import { RichText } from "../components/RichText";
 import { useSession } from "../hooks/useSession";
+
+/** The profile's sections: its posts by kind, and who belongs to it. */
+type Section = ProfileTab | "affiliates";
 
 const TABS: { id: ProfileTab; label: string; empty: string }[] = [
   { id: "posts", label: "Posts", empty: "No posts yet" },
@@ -28,15 +32,17 @@ const TABS: { id: ProfileTab; label: string; empty: string }[] = [
   { id: "media", label: "Media", empty: "No photos yet" },
 ];
 
-export function ProfilePage() {
+const AFFILIATES_TAB = { id: "affiliates", label: "Affiliates" } as const;
+
+export function ProfilePage({ initialTab = "posts" }: { initialTab?: Section }) {
   const { username } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { active } = useSession();
   const handle = username ?? active?.username ?? "";
-  const [tab, setTab] = useState<ProfileTab>("posts");
-  // Another profile starts on its posts, not on the tab the last one was left on.
-  useEffect(() => setTab("posts"), [handle]);
+  const [tab, setTab] = useState<Section>(initialTab);
+  // Another profile starts where its address says, not on the tab the last one was left on.
+  useEffect(() => setTab(initialTab), [handle, initialTab]);
   const [editOpen, setEditOpen] = useState(false);
   const [composing, setComposing] = useState<ComposerTarget>(null);
   const [localAvatar, setLocalAvatar] = useState<string | null>(null);
@@ -69,11 +75,18 @@ export function ProfilePage() {
 
   const { data: postData, isLoading: postsLoading } = useQuery({
     queryKey: ["posts", handle, tab],
-    queryFn: () => api.profilePosts(handle, tab),
-    enabled: Boolean(handle) && !notFound,
+    queryFn: () => api.profilePosts(handle, tab as ProfileTab),
+    enabled: Boolean(handle) && !notFound && tab !== "affiliates",
     retry: false,
   });
   const posts = postData?.posts ?? [];
+
+  // Beside Posts, for accounts that have affiliates — and for an organisation
+  // looking at itself, so there is somewhere to start from.
+  const showAffiliates =
+    tab === "affiliates" ||
+    Boolean(user && (user.affiliateCount > 0 || (isOwnProfile && user.canAffiliate)));
+  const tabs = showAffiliates ? [TABS[0], AFFILIATES_TAB, ...TABS.slice(1)] : TABS;
 
   const { data: relationship } = useQuery({
     queryKey: ["relationship", handle],
@@ -92,7 +105,11 @@ export function ProfilePage() {
 
   const bannerSrc = localBanner || user?.bannerUrl || null;
   const avatarSrc =
-    localAvatar || user?.avatarUrl || active?.avatarUrl || "/assets/default-avatar.svg";
+    localAvatar ||
+    user?.avatarUrl ||
+    // Only on your own profile: anyone else without a picture gets the default, not yours.
+    (isOwnProfile ? active?.avatarUrl : null) ||
+    "/assets/default-avatar.svg";
 
   const following = user?.followingCount ?? 0;
   const followers = user?.followersCount ?? 0;
@@ -125,6 +142,7 @@ export function ProfilePage() {
             <NameWithBadges
               displayName={user ? user.displayName : `@${handle}`}
               verification={user?.effectiveVerification ?? "NONE"}
+              affiliatedTo={user?.affiliatedTo}
               badgeClassName="w-5 h-5"
             />
           </h1>
@@ -154,7 +172,7 @@ export function ProfilePage() {
 
       <div className="px-4 pb-3 relative z-[1]">
         <div className="flex justify-between items-start">
-          <div className="profile-avatar-overlap -mt-[66px]">
+          <div className="profile-avatar-overlap shrink-0 -mt-[46px] sm:-mt-[66px]">
             {localAvatar ? (
               <img
                 src={localAvatar}
@@ -289,28 +307,6 @@ export function ProfilePage() {
               </p>
             ) : null}
 
-            {user?.affiliatedTo ? (
-              <p className="mt-1 text-[14px]" style={{ color: "var(--color-text-secondary)" }}>
-                Affiliated with{" "}
-                <Link to={`/${user.affiliatedTo.username}`} className="link">
-                  {user.affiliatedTo.displayName}
-                </Link>
-              </p>
-            ) : null}
-
-            {user && user.affiliateCount > 0 ? (
-              <p className="mt-1 text-[14px]">
-                <Link
-                  to={`/${user.username}/affiliates`}
-                  className="hover:underline"
-                  style={{ color: "var(--color-text-secondary)" }}
-                >
-                  <strong style={{ color: "var(--color-text)" }}>{user.affiliateCount}</strong> affiliated{" "}
-                  {user.affiliateCount === 1 ? "account" : "accounts"}
-                </Link>
-              </p>
-            ) : null}
-
             {/* Counts link to the lists behind them, which is the only way to
                 find out who those people actually are. */}
             <div className="flex gap-5 mt-3 text-[15px]" style={{ color: "var(--color-text-secondary)" }}>
@@ -339,7 +335,7 @@ export function ProfilePage() {
       </div>
 
       <div className="x-tabs" role="tablist" aria-label="Profile sections">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
@@ -353,7 +349,9 @@ export function ProfilePage() {
         ))}
       </div>
 
-      {postsLoading ? (
+      {tab === "affiliates" ? (
+        <AffiliatesList username={handle} own={isOwnProfile} />
+      ) : postsLoading ? (
         <PageLoader label="Loading posts…" />
       ) : posts.length > 0 ? (
         <ul className="animate-fade-in">
@@ -371,13 +369,12 @@ export function ProfilePage() {
         <div className="empty-state">
           <h2>These posts are protected</h2>
           <p>
-            Only people @{user?.username ?? handle} has approved can see their posts. Their replies
-            stay visible to everyone.
+            Only people @{user?.username ?? handle} has approved can see their posts.
           </p>
         </div>
       ) : (
         <div className="empty-state">
-          <h2>{TABS.find((t) => t.id === tab)!.empty}</h2>
+          <h2>{TABS.find((t) => t.id === tab)?.empty}</h2>
           <p>{isOwnProfile ? "When you have some, they’ll show up here." : `Nothing from @${user?.username ?? handle} here yet.`}</p>
         </div>
       )}

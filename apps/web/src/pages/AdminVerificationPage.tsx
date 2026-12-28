@@ -61,8 +61,8 @@ export function AdminVerificationPage() {
 
       <div className="px-4 py-4">
         <p className="text-[15px]" style={{ color: "var(--color-text-secondary)" }}>
-          Grant a tier, or let an organisation affiliate an account. Affiliation verifies the account it is
-          applied to: an unverified account becomes verified, and an already-verified one is raised to business.
+          Grant a tier, or let an organisation affiliate an account. Affiliation gives an unverified
+          account a blue badge, and puts the organisation’s picture beside its name.
         </p>
       </div>
 
@@ -130,7 +130,7 @@ function AccountRow({
 
   return (
     <div className="flex gap-3">
-      <Avatar shape={user.avatarShape} size={48} />
+      <Avatar shape={user.avatarShape} size={48} src={user.avatarUrl || "/assets/default-avatar.svg"} />
 
       <div className="flex-1 min-w-0">
         <Link to={`/${user.username}`} className="font-bold hover:underline">

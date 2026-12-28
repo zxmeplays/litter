@@ -251,7 +251,7 @@ export class UserDirectoryService implements OnModuleInit {
             select: USER_SELECT,
           }) as Promise<UserRow | null>)
         : Promise.resolve(null),
-      this.prisma.user.count({ where: { affiliatedToId: user.id } }),
+      this.prisma.user.count({ where: { affiliatedToId: user.id, status: "ACTIVE" } }),
       this.prisma.follow.count({ where: { followerId: user.id } }),
       this.prisma.follow.count({ where: { followingId: user.id } }),
       this.prisma.post.count({ where: { authorId: user.id, deletedAt: null, visibility: "PUBLIC" } }),
@@ -273,8 +273,6 @@ export class UserDirectoryService implements OnModuleInit {
       verification: user.verification,
       effectiveVerification: type,
       badge: presentation.badge,
-      // Shape follows the displayed badge: an account raised to business by an
-      // affiliation shows square until that affiliation is removed.
       avatarShape: avatarShapeFor(type),
       verificationLabel: presentation.label,
       // System accounts hold an organisation tier but refuse every mutation,
@@ -524,7 +522,8 @@ export class UserDirectoryService implements OnModuleInit {
     return chain;
   }
 
-  async affiliate(organisationUsername: string, targetUsername: string) {
+  /** Throws the reason, if there is one, why this affiliation may not happen. */
+  async assertCanAffiliate(organisationUsername: string, targetUsername: string) {
     const organisation = await this.row(organisationUsername);
     const target = await this.row(targetUsername);
     this.refuseIfSystem(organisation, "used to affiliate accounts");
@@ -545,7 +544,14 @@ export class UserDirectoryService implements OnModuleInit {
     if (!check.allowed) {
       throw new DirectoryError(check.reason ?? "AFFILIATION_REFUSED", check.message ?? "Refused.", 409);
     }
+    return { organisation, target };
+  }
 
+  async affiliate(organisationUsername: string, targetUsername: string) {
+    const { organisation, target } = await this.assertCanAffiliate(
+      organisationUsername,
+      targetUsername,
+    );
     const before = effectiveVerification(target.verification, false);
     const after = effectiveVerification(target.verification, true);
     await this.prisma.user.update({
@@ -588,7 +594,7 @@ export class UserDirectoryService implements OnModuleInit {
   async affiliates(username: string): Promise<PresentedUser[]> {
     const organisation = await this.row(username);
     const rows = (await this.prisma.user.findMany({
-      where: { affiliatedToId: organisation.id },
+      where: { affiliatedToId: organisation.id, status: "ACTIVE" },
       orderBy: { username: "asc" },
       select: USER_SELECT,
     })) as UserRow[];

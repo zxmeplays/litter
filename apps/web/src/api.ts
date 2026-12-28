@@ -186,7 +186,10 @@ export type ApiNotificationDetail =
   | "AUTOMATION_DECLINED"
   | "DELEGATION_REQUEST"
   | "DELEGATION_ACCEPTED"
-  | "DELEGATION_DECLINED";
+  | "DELEGATION_DECLINED"
+  | "AFFILIATION_REQUEST"
+  | "AFFILIATION_ACCEPTED"
+  | "AFFILIATION_DECLINED";
 
 export interface ApiNotification {
   id: string;
@@ -226,6 +229,12 @@ export interface ApiMessage {
   createdAt: string;
   deleted: boolean;
   mine: boolean;
+}
+
+export interface ApiAffiliationInvite {
+  organisation: ApiUser | null;
+  user: ApiUser | null;
+  createdAt: string;
 }
 
 export interface ApiDelegation {
@@ -463,6 +472,25 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ on }),
     }),
+  affiliationInvites: () =>
+    request<{ sent: ApiAffiliationInvite[]; received: ApiAffiliationInvite[] }>(
+      "/users/affiliations/invites",
+    ),
+  inviteAffiliate: (username: string) =>
+    request<{ invited: boolean }>("/users/affiliations/invites", {
+      method: "POST",
+      body: JSON.stringify({ username }),
+    }),
+  cancelAffiliateInvite: (username: string) =>
+    request<{ cancelled: boolean }>(`/users/affiliations/invites/${encodeURIComponent(username)}`, {
+      method: "DELETE",
+    }),
+  respondToAffiliation: (organisation: string, approve: boolean) =>
+    request<{ affiliated: boolean }>(
+      `/users/affiliations/invites/${encodeURIComponent(organisation)}/respond`,
+      { method: "POST", body: JSON.stringify({ approve }) },
+    ),
+
   // Delegation
   delegationsGranted: () => request<{ delegations: ApiDelegation[] }>("/users/delegations/granted"),
   delegationsReceived: () => request<{ delegations: ApiDelegation[] }>("/users/delegations/received"),

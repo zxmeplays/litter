@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpException, Param, Patch, Post, Query
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from "class-validator";
 import { PERMISSIONS, VERIFICATION_TYPES, type VerificationType } from "@litter/shared";
 import { DirectoryError, UserDirectoryService } from "./user-directory.service";
+import { AffiliationService } from "./affiliation.service";
 import { DelegationService } from "./delegation.service";
 import { CurrentUser, Public, RequirePermissions } from "../auth/auth.decorators";
 import {
@@ -122,6 +123,7 @@ export class UsersController {
   constructor(
     private readonly directory: UserDirectoryService,
     private readonly delegation: DelegationService,
+    private readonly affiliation: AffiliationService,
   ) {}
 
   private async unwrap<T>(fn: () => Promise<T> | T): Promise<T> {
@@ -279,20 +281,45 @@ export class UsersController {
   }
 
   /**
-   * The organisation in the path affiliates the account in the body.
+   * An administrator affiliates an account directly.
    *
-   * Only that organisation may do it — this is the route that hands out gold
-   * badges, so letting any signed-in account call it for any organisation
-   * would be the whole verification system undone.
+   * Organisations go through an invitation instead, so nobody carries an
+   * organisation's mark without having agreed to it.
    */
+  @RequirePermissions(PERMISSIONS.VERIFICATION_GRANT)
   @Post(":username/affiliates")
-  async affiliate(
+  async affiliate(@Param("username") username: string, @Body() body: AffiliateDto) {
+    return this.unwrap(() => this.directory.affiliate(username, body.username));
+  }
+
+  /** Affiliation invitations you have sent, and those waiting on you. */
+  @Get("affiliations/invites")
+  async affiliationInvites(@CurrentUser() auth: AuthenticatedUser) {
+    return this.unwrap(() => this.affiliation.invites(auth.id));
+  }
+
+  @Post("affiliations/invites")
+  async inviteAffiliate(@Body() body: AffiliateDto, @CurrentUser() auth: AuthenticatedUser) {
+    return this.unwrap(() => this.affiliation.invite(auth.id, auth.username, body.username));
+  }
+
+  @Delete("affiliations/invites/:username")
+  async cancelAffiliationInvite(
     @Param("username") username: string,
-    @Body() body: AffiliateDto,
     @CurrentUser() auth: AuthenticatedUser,
   ) {
-    assertSelfOrPermission(auth, username, PERMISSIONS.VERIFICATION_GRANT);
-    return this.unwrap(() => this.directory.affiliate(username, body.username));
+    return this.unwrap(() => this.affiliation.cancel(auth.id, username));
+  }
+
+  @Post("affiliations/invites/:organisation/respond")
+  async respondToAffiliation(
+    @Param("organisation") organisation: string,
+    @Body() body: { approve: boolean },
+    @CurrentUser() auth: AuthenticatedUser,
+  ) {
+    return this.unwrap(() =>
+      this.affiliation.respond(auth.id, auth.username, organisation, body.approve === true),
+    );
   }
 
   /** Mark this account as automated by another user (pending until they accept). */

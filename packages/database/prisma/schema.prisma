@@ -119,6 +119,8 @@ model User {
   verificationHistory VerificationHistory[]
   affiliatedTo      User?          @relation("Affiliation", fields: [affiliatedToId], references: [id], onDelete: SetNull)
   affiliates        User[]         @relation("Affiliation")
+  affiliationInvitesSent     AffiliationInvite[] @relation("AffiliationInviteFrom")
+  affiliationInvitesReceived AffiliationInvite[] @relation("AffiliationInviteTo")
   communityNotes    CommunityNote[]       @relation("CommunityNoteAuthor")
   communityNoteRatings CommunityNoteRating[] @relation("CommunityNoteRater")
   drafts            Draft[]
@@ -562,6 +564,21 @@ model Media {
 
   @@index([uploaderId])
   @@index([createdAt])
+}
+
+/// An organisation asking an account to carry its mark. Gone once accepted; a
+/// refusal is kept so it is not simply asked again.
+model AffiliationInvite {
+  organisationId String
+  userId         String
+  createdAt      DateTime  @default(now())
+  declinedAt     DateTime?
+
+  organisation User @relation("AffiliationInviteFrom", fields: [organisationId], references: [id], onDelete: Cascade)
+  user         User @relation("AffiliationInviteTo", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([organisationId, userId])
+  @@index([userId])
 }
 
 /// Long-form writing. Separate from Post: it has a title and no length to

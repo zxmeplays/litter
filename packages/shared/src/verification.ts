@@ -69,14 +69,7 @@ export function verificationPresentation(type: VerificationType): VerificationPr
   return PRESENTATION[type] ?? PRESENTATION.NONE;
 }
 
-/**
- * Avatar shape for an account.
- *
- * Keyed on the badge actually displayed, not on the tier the account was
- * granted. An account raised to a business tier through affiliation is
- * presented as an organisation — square avatar — for exactly as long as the
- * affiliation lasts, and returns to a circular avatar the moment it ends.
- */
+/** Avatar shape for an account, keyed on the badge actually displayed. */
 export function avatarShapeFor(displayedVerification: VerificationType): "circle" | "square" {
   return verificationPresentation(displayedVerification).avatarShape;
 }
@@ -90,18 +83,15 @@ export function canAffiliate(type: VerificationType): boolean {
  * The badge an account actually displays.
  *
  * Being affiliated by an organisation is itself a verification: an unverified
- * account becomes STANDARD, and an account that was already verified is raised
- * to BUSINESS. Tiers at or above BUSINESS — and government tiers, which are not
- * ours to downgrade — are left alone.
+ * account becomes STANDARD. Anything it had already earned is left alone. A
+ * person who belongs to an organisation is still a person, so they never take
+ * on its gold badge, its square avatar or its right to affiliate others.
  */
 export function effectiveVerification(
   selfVerification: VerificationType,
   isAffiliated: boolean,
 ): VerificationType {
-  if (!isAffiliated) return selfVerification;
-  if (selfVerification === "NONE") return "STANDARD";
-  if (selfVerification === "STANDARD") return "BUSINESS";
-  return selfVerification;
+  return isAffiliated && selfVerification === "NONE" ? "STANDARD" : selfVerification;
 }
 
 export type AffiliationRefusal =

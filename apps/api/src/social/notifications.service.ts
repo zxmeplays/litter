@@ -40,7 +40,10 @@ export type NotificationDetail =
   | "AUTOMATION_DECLINED"
   | "DELEGATION_REQUEST"
   | "DELEGATION_ACCEPTED"
-  | "DELEGATION_DECLINED";
+  | "DELEGATION_DECLINED"
+  | "AFFILIATION_REQUEST"
+  | "AFFILIATION_ACCEPTED"
+  | "AFFILIATION_DECLINED";
 
 export interface PresentedNotification {
   id: string;
@@ -239,6 +242,8 @@ export class NotificationsService {
         href = "/settings/automation";
       } else if (kind?.startsWith("DELEGATION_")) {
         href = "/settings/delegation";
+      } else if (kind?.startsWith("AFFILIATION_")) {
+        href = "/settings/affiliates";
       }
 
       return {

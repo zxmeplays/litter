@@ -140,11 +140,13 @@ body {
     background: var(--color-bg);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-    @apply flex border-b;
+    /* Scrolls sideways itself when it must, rather than widening the page. */
+    @apply flex border-b overflow-x-auto;
+    scrollbar-width: none;
     border-color: var(--color-border);
   }
   .x-tab {
-    @apply flex-1 relative flex items-center justify-center min-h-[53px] px-4 text-[15px] font-medium transition-colors;
+    @apply flex-1 relative flex items-center justify-center whitespace-nowrap min-h-[53px] px-2 sm:px-4 text-[15px] font-medium transition-colors;
     color: var(--color-text-secondary);
   }
   .x-tab:hover {
@@ -594,6 +596,14 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+/* Three buttons and a full-size picture do not fit side by side on a phone. */
+@media (max-width: 639px) {
+  .profile-avatar-overlap img {
+    width: 92px !important;
+    height: 92px !important;
+  }
+}
+
 /*
  * Eleven rail items, Post and the account chip have to fit without scrolling:
  * the rail's menus open out of it, so it cannot be a scroll container.

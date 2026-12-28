@@ -165,6 +165,7 @@ export function MainLayout() {
                   { to: "/settings", label: "Settings and privacy" },
                   { to: "/settings/appearance", label: "Appearance" },
                   { to: "/notes", label: "Community Notes" },
+                  ...(active ? [{ to: "/settings/affiliates", label: "Affiliates" }] : []),
                   ...(active ? [{ to: `/${active.username}/stats`, label: "Your statistics" }] : []),
                   ...(canAdminister ? [{ to: "/admin", label: "Admin panel" }] : []),
                   ...(can(PERMISSIONS.VERIFICATION_GRANT)

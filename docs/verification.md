@@ -18,10 +18,8 @@ shape is the signal: an institution renders square, a person renders round, so a
 ministry and the minister who runs it are distinguishable at a glance without a
 second badge colour.
 
-Avatar shape follows **the badge actually displayed**, not the tier the account
-was granted. An account raised to a business tier by an affiliation is presented
-as an organisation — square avatar — for exactly as long as that affiliation
-lasts, and returns to a circular avatar the moment it is removed.
+Avatar shape follows the badge displayed. Affiliation never changes it: a person
+who belongs to an organisation is still shown as a person.
 
 Everything about how a tier presents — badge, avatar shape, label, whether it may
 affiliate — comes from `verificationPresentation()` in `@litter/shared`. Add a
@@ -33,15 +31,16 @@ An organisation (`BUSINESS` or `GOVERNMENT_BUSINESS`) can affiliate an account.
 The affiliated account then shows a small square mark of the organisation next to
 its name, linking back to it.
 
+Organisations invite (`/users/affiliations/invites`) and the account accepts or
+declines; a refusal holds for a week. Administrators can affiliate directly.
+
 **Affiliation is itself a verification.** The badge an affiliated account shows
 depends on what it already had:
 
 | Tier before | Tier displayed while affiliated |
 |-------------|--------------------------------|
 | `NONE` | `STANDARD` — affiliation verifies the account |
-| `STANDARD` | `BUSINESS` — already verified, so it is raised |
-| `BUSINESS` | unchanged |
-| `GOVERNMENT`, `GOVERNMENT_BUSINESS` | unchanged — a government tier is not ours to downgrade |
+| Any other tier | unchanged |
 
 ### Derived, never stored
 
@@ -49,10 +48,9 @@ An account stores the tier an administrator granted it (`verification`) and the
 organisation that affiliated it (`affiliatedToId`). The badge shown is computed
 from the two by `effectiveVerification()`; it is never written back.
 
-That is what makes affiliation reversible. An account that was `STANDARD` on its
-own merits and was raised to `BUSINESS` by affiliation returns to `STANDARD` when
-the affiliation ends — not to `NONE`, and without anyone tracking which badge
-came from where.
+That is what makes affiliation reversible. When it ends, an account that was
+`STANDARD` on its own merits still is, and one that was `NONE` goes back to it,
+without anyone tracking which badge came from where.
 
 ### Refusals
 

@@ -14,6 +14,7 @@ const sections = [
   { to: "/settings/privacy", label: "Privacy", description: "Visibility and interactions" },
   { to: "/settings/automation", label: "Automation", description: "Automated account management" },
   { to: "/settings/delegation", label: "Delegation", description: "Let someone post as this account" },
+  { to: "/settings/affiliates", label: "Affiliates", description: "Organisations and the accounts that belong to them" },
 ];
 
 /** Shown only to accounts that hold the matching permission. */

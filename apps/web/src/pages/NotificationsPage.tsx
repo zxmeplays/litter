@@ -107,6 +107,24 @@ function describe(n: ApiNotification): { Icon: typeof LikeIcon; colour: string; 
             colour: "var(--color-text-secondary)",
             text: "declined your delegation invitation",
           };
+        case "AFFILIATION_REQUEST":
+          return {
+            Icon: CommunitiesIcon,
+            colour: "var(--color-primary)",
+            text: "invited you to become an affiliate",
+          };
+        case "AFFILIATION_ACCEPTED":
+          return {
+            Icon: CommunitiesIcon,
+            colour: "var(--color-success, #00ba7c)",
+            text: "accepted your affiliate invitation",
+          };
+        case "AFFILIATION_DECLINED":
+          return {
+            Icon: CommunitiesIcon,
+            colour: "var(--color-text-secondary)",
+            text: "declined your affiliate invitation",
+          };
         case "AUTOMATION_DECLINED":
           return {
             Icon: RobotIcon,
@@ -179,7 +197,7 @@ export function NotificationsPage() {
             onClick={() => setFilter(f.id)}
             className="x-tab"
           >
-            {f.label}
+            <span className="x-tab-label">{f.label}</span>
           </button>
         ))}
       </div>

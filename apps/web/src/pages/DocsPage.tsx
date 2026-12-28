@@ -92,9 +92,12 @@ const DOCS: Doc[] = [
             the organisation next to its name, linking back to it.
           </p>
           <p>
-            Affiliation is itself a verification. An unverified account becomes verified; an account
-            that was already verified is raised to business, and shows a square avatar for as long as
-            the affiliation lasts. Government tiers are left alone.
+            The organisation sends an invitation from Settings, Affiliates, and nothing changes until
+            the account accepts it. Either side can end it at any time.
+          </p>
+          <p>
+            Affiliation is itself a verification: an unverified account gets a blue badge for as long
+            as it lasts. An account that already has a badge keeps the one it has.
           </p>
           <p>
             None of this is written down permanently: the badge is worked out from the tier the
@@ -104,8 +107,8 @@ const DOCS: Doc[] = [
         </Section>
         <Section title="Seeing who is affiliated">
           <p>
-            On an organisation&apos;s profile, the badge and the affiliate count both open its list
-            of affiliated accounts, each showing the badge the affiliation grants.
+            An organisation&apos;s profile has an Affiliates tab listing every account that belongs
+            to it. Its badge opens the same list.
           </p>
         </Section>
       </>
