@@ -29,6 +29,11 @@ class CreateUserDto {
   @IsOptional()
   @IsIn(VERIFICATION_TYPES)
   verification?: VerificationType;
+
+  /** Let the administrator creating it post as it. */
+  @IsOptional()
+  @IsBoolean()
+  manage?: boolean;
 }
 
 class SetVerificationDto {
@@ -45,6 +50,13 @@ class AffiliateDto {
   @IsString()
   @Length(1, 20)
   username!: string;
+}
+
+class PlaceAffiliateDto extends AffiliateDto {
+  /** Take the account out of the organisation it is in, if any. */
+  @IsOptional()
+  @IsBoolean()
+  move?: boolean;
 }
 
 class UpdateUserDto {
@@ -177,8 +189,11 @@ export class UsersController {
    */
   @RequirePermissions(PERMISSIONS.SYSTEM_MANAGE)
   @Post()
-  async create(@Body() body: CreateUserDto) {
-    return this.unwrap(async () => ({ user: await this.directory.create(body) }));
+  async create(@Body() body: CreateUserDto, @CurrentUser() auth: AuthenticatedUser) {
+    const { manage, ...account } = body;
+    return this.unwrap(async () => ({
+      user: await this.directory.create({ ...account, managerId: manage ? auth.id : undefined }),
+    }));
   }
 
   @Public()
@@ -288,8 +303,14 @@ export class UsersController {
    */
   @RequirePermissions(PERMISSIONS.VERIFICATION_GRANT)
   @Post(":username/affiliates")
-  async affiliate(@Param("username") username: string, @Body() body: AffiliateDto) {
-    return this.unwrap(() => this.directory.affiliate(username, body.username));
+  async affiliate(@Param("username") username: string, @Body() body: PlaceAffiliateDto) {
+    return this.unwrap(() => this.affiliation.place(username, body.username, body.move === true));
+  }
+
+  @RequirePermissions(PERMISSIONS.VERIFICATION_GRANT)
+  @Get("affiliations/organisations")
+  async organisations() {
+    return this.unwrap(async () => ({ organisations: await this.directory.organisations() }));
   }
 
   /** Affiliation invitations you have sent, and those waiting on you. */

@@ -25,8 +25,14 @@ const cards = [
   },
   {
     to: "/admin/verification",
-    title: "Verification and affiliation",
-    body: "Grant and revoke badges, and manage which organisations vouch for whom.",
+    title: "Verification",
+    body: "Grant and revoke badges.",
+    permission: PERMISSIONS.VERIFICATION_GRANT,
+  },
+  {
+    to: "/admin/affiliates",
+    title: "Affiliates",
+    body: "Create and edit organisations, and choose who belongs to them.",
     permission: PERMISSIONS.VERIFICATION_GRANT,
   },
   {

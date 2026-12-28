@@ -105,6 +105,17 @@ export class AffiliationService {
     return { invited: true };
   }
 
+  /** An administrator places an account directly, or moves it from another organisation. */
+  async place(organisationUsername: string, username: string, move: boolean) {
+    const result = await this.directory.affiliate(organisationUsername, username, move);
+    // Whatever was waiting between the two is settled now.
+    await this.prisma.affiliationInvite.deleteMany({
+      where: { organisationId: result.organisation.id, userId: result.user.id },
+    });
+    await this.notify(result.user.id, result.organisation.id, "AFFILIATION_ADDED");
+    return result;
+  }
+
   async cancel(organisationId: string, username: string) {
     const target = await this.requireUser(username);
     // Only a waiting one: withdrawing must not wipe out a recent refusal.

@@ -16,6 +16,7 @@ import { CommunityPage } from "./pages/CommunityPage";
 import { CommunityJoinRequestsPage } from "./pages/CommunityJoinRequestsPage";
 import { HashtagPage } from "./pages/HashtagPage";
 import { ProfilePage } from "./pages/ProfilePage";
+import { AdminAffiliatesPage } from "./pages/AdminAffiliatesPage";
 import { SettingsAffiliatesPage } from "./pages/SettingsAffiliatesPage";
 import { FollowListPage } from "./pages/FollowListPage";
 import { CommunityNotesPage } from "./pages/CommunityNotesPage";
@@ -124,6 +125,14 @@ export default function App() {
           element={
             <RequirePermission permission={PERMISSIONS.VERIFICATION_GRANT}>
               <AdminVerificationPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="affiliates"
+          element={
+            <RequirePermission permission={PERMISSIONS.VERIFICATION_GRANT}>
+              <AdminAffiliatesPage />
             </RequirePermission>
           }
         />

@@ -4,6 +4,7 @@ import * as argon2 from "argon2";
 import {
   COMMUNITY_NOTES_ACCOUNT,
   RESERVED_USERNAMES,
+  VERIFICATION_TYPES,
   type VerificationType,
   avatarShapeFor,
   canAffiliate,
@@ -441,7 +442,12 @@ export class UserDirectoryService implements OnModuleInit {
     displayName: string;
     bio?: string;
     verification?: VerificationType;
+    /** An account that may post as the new one from the start. */
+    managerId?: string;
   }): Promise<PresentedUser> {
+    if (RESERVED_USERNAMES.has(input.username.toLowerCase())) {
+      throw new DirectoryError("USERNAME_RESERVED", `@${input.username} is reserved on this instance.`, 409);
+    }
     const clash = await this.prisma.user.findFirst({
       where: { username: input.username },
       select: { id: true },
@@ -462,6 +468,15 @@ export class UserDirectoryService implements OnModuleInit {
         displayName: input.displayName,
         bio: input.bio,
         verification: input.verification ?? "NONE",
+        // Nobody knows this account's password, so without a manager it could
+        // never be used. Whoever creates it can also take themselves off.
+        ...(input.managerId
+          ? {
+              delegationsGranted: {
+                create: { delegateId: input.managerId, status: "accepted", acceptedAt: new Date() },
+              },
+            }
+          : {}),
       },
       select: USER_SELECT,
     })) as UserRow;
@@ -523,7 +538,7 @@ export class UserDirectoryService implements OnModuleInit {
   }
 
   /** Throws the reason, if there is one, why this affiliation may not happen. */
-  async assertCanAffiliate(organisationUsername: string, targetUsername: string) {
+  async assertCanAffiliate(organisationUsername: string, targetUsername: string, move = false) {
     const organisation = await this.row(organisationUsername);
     const target = await this.row(targetUsername);
     this.refuseIfSystem(organisation, "used to affiliate accounts");
@@ -538,7 +553,10 @@ export class UserDirectoryService implements OnModuleInit {
       organisationId: organisation.id,
       organisationVerification: organisationType,
       targetId: target.id,
-      targetAffiliatedToId: target.affiliatedToId,
+      // Moving replaces the affiliation, so having one is not in the way —
+      // unless it is already this one.
+      targetAffiliatedToId:
+        move && target.affiliatedToId !== organisation.id ? null : target.affiliatedToId,
       ancestorsOfOrganisation: await this.ancestors(organisation),
     });
     if (!check.allowed) {
@@ -547,12 +565,13 @@ export class UserDirectoryService implements OnModuleInit {
     return { organisation, target };
   }
 
-  async affiliate(organisationUsername: string, targetUsername: string) {
+  async affiliate(organisationUsername: string, targetUsername: string, move = false) {
     const { organisation, target } = await this.assertCanAffiliate(
       organisationUsername,
       targetUsername,
+      move,
     );
-    const before = effectiveVerification(target.verification, false);
+    const before = effectiveVerification(target.verification, Boolean(target.affiliatedToId));
     const after = effectiveVerification(target.verification, true);
     await this.prisma.user.update({
       where: { id: target.id },
@@ -589,6 +608,35 @@ export class UserDirectoryService implements OnModuleInit {
       await this.record(target.id, before, after, organisationId, "Affiliation removed");
     }
     return this.get(targetUsername);
+  }
+
+  /**
+   * Every organisation with everyone in it, for administrators. Suspended
+   * accounts are included: they still belong, and may need taking out.
+   */
+  async organisations(): Promise<{ organisation: PresentedUser; affiliates: PresentedUser[] }[]> {
+    const rows = (await this.prisma.user.findMany({
+      where: {
+        verification: { in: VERIFICATION_TYPES.filter(canAffiliate) },
+        isSystem: false,
+        status: { not: "DELETED" },
+      },
+      orderBy: { username: "asc" },
+      select: USER_SELECT,
+    })) as UserRow[];
+    const members = (await this.prisma.user.findMany({
+      where: { affiliatedToId: { in: rows.map((r) => r.id) }, status: { not: "DELETED" } },
+      orderBy: { username: "asc" },
+      select: USER_SELECT,
+    })) as UserRow[];
+    return Promise.all(
+      rows.map(async (row) => ({
+        organisation: await this.present(row, true),
+        affiliates: await Promise.all(
+          members.filter((m) => m.affiliatedToId === row.id).map((m) => this.present(m, true)),
+        ),
+      })),
+    );
   }
 
   async affiliates(username: string): Promise<PresentedUser[]> {

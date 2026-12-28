@@ -9,6 +9,7 @@ const sections = [
   { to: "/admin/posts", label: "Posts", permission: PERMISSIONS.POSTS_VIEW },
   { to: "/admin/statistics", label: "Statistics", permission: PERMISSIONS.USERS_VIEW },
   { to: "/admin/verification", label: "Verification", permission: PERMISSIONS.VERIFICATION_GRANT },
+  { to: "/admin/affiliates", label: "Affiliates", permission: PERMISSIONS.VERIFICATION_GRANT },
   { to: "/admin/notes", label: "Community Notes", permission: PERMISSIONS.MODERATION_MANAGE },
   { to: "/admin/settings", label: "Instance settings", permission: PERMISSIONS.SETTINGS_VIEW },
 ] as const;

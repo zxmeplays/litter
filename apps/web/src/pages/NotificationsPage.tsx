@@ -113,6 +113,12 @@ function describe(n: ApiNotification): { Icon: typeof LikeIcon; colour: string; 
             colour: "var(--color-primary)",
             text: "invited you to become an affiliate",
           };
+        case "AFFILIATION_ADDED":
+          return {
+            Icon: CommunitiesIcon,
+            colour: "var(--color-primary)",
+            text: "added you as an affiliate",
+          };
         case "AFFILIATION_ACCEPTED":
           return {
             Icon: CommunitiesIcon,

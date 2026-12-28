@@ -188,6 +188,7 @@ export type ApiNotificationDetail =
   | "DELEGATION_ACCEPTED"
   | "DELEGATION_DECLINED"
   | "AFFILIATION_REQUEST"
+  | "AFFILIATION_ADDED"
   | "AFFILIATION_ACCEPTED"
   | "AFFILIATION_DECLINED";
 
@@ -399,7 +400,13 @@ export const api = {
 
   listUsers: () => request<{ users: ApiUser[] }>("/users"),
   getUser: (username: string) => request<{ user: ApiUser }>(`/users/${encodeURIComponent(username)}`),
-  createUser: (body: { username: string; displayName: string; bio?: string; verification?: VerificationType }) =>
+  createUser: (body: {
+    username: string;
+    displayName: string;
+    bio?: string;
+    verification?: VerificationType;
+    manage?: boolean;
+  }) =>
     request<{ user: ApiUser }>("/users", { method: "POST", body: JSON.stringify(body) }),
   requestAutomation: (managerUsername: string) =>
     request<{ user: ApiUser }>("/users/automation/request", {
@@ -454,10 +461,10 @@ export const api = {
     ),
   affiliates: (username: string) =>
     request<{ affiliates: ApiUser[] }>(`/users/${encodeURIComponent(username)}/affiliates`),
-  affiliate: (organisation: string, username: string) =>
+  affiliate: (organisation: string, username: string, move = false) =>
     request<{ user: ApiUser; organisation: ApiUser }>(
       `/users/${encodeURIComponent(organisation)}/affiliates`,
-      { method: "POST", body: JSON.stringify({ username }) },
+      { method: "POST", body: JSON.stringify({ username, move }) },
     ),
   // Follows
   setFollow: (username: string, on: boolean) =>
@@ -472,6 +479,10 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ on }),
     }),
+  adminOrganisations: () =>
+    request<{ organisations: { organisation: ApiUser; affiliates: ApiUser[] }[] }>(
+      "/users/affiliations/organisations",
+    ),
   affiliationInvites: () =>
     request<{ sent: ApiAffiliationInvite[]; received: ApiAffiliationInvite[] }>(
       "/users/affiliations/invites",
