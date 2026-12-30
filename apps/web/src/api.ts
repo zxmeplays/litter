@@ -480,9 +480,14 @@ export const api = {
       body: JSON.stringify({ on }),
     }),
   adminOrganisations: () =>
-    request<{ organisations: { organisation: ApiUser; affiliates: ApiUser[] }[] }>(
-      "/users/affiliations/organisations",
-    ),
+    request<{
+      organisations: { organisation: ApiUser; affiliates: ApiUser[]; canSetPassword: boolean }[];
+    }>("/users/affiliations/organisations"),
+  setManagedPassword: (username: string, password: string) =>
+    request<{ ok: true }>(`/users/${encodeURIComponent(username)}/password`, {
+      method: "PUT",
+      body: JSON.stringify({ password }),
+    }),
   affiliationInvites: () =>
     request<{ sent: ApiAffiliationInvite[]; received: ApiAffiliationInvite[] }>(
       "/users/affiliations/invites",

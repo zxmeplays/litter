@@ -121,11 +121,12 @@ export function AdminAffiliatesPage() {
         </div>
       ) : (
         <ul className="flex flex-col gap-4">
-          {organisations.map(({ organisation, affiliates }) => (
+          {organisations.map(({ organisation, affiliates, canSetPassword }) => (
             <OrganisationCard
               key={organisation.id}
               organisation={organisation}
               affiliates={affiliates}
+              canSetPassword={canSetPassword}
               others={organisations.map((o) => o.organisation).filter((o) => o.id !== organisation.id)}
               run={run}
               busy={busy}
@@ -247,12 +248,14 @@ function AddOrganisation({
 function OrganisationCard({
   organisation,
   affiliates,
+  canSetPassword,
   others,
   run,
   busy,
 }: {
   organisation: ApiUser;
   affiliates: ApiUser[];
+  canSetPassword: boolean;
   others: ApiUser[];
   run: Run;
   busy: boolean;
@@ -305,6 +308,9 @@ function OrganisationCard({
           busy={busy}
           onDone={() => setEditing(false)}
         />
+      ) : null}
+      {editing && canSetPassword && can(PERMISSIONS.SYSTEM_MANAGE) ? (
+        <PasswordForm username={org} run={run} busy={busy} />
       ) : null}
 
       <ul className="mt-3">
@@ -433,6 +439,69 @@ function OrganisationCard({
         <Link to={`/${org}/affiliates`}>See @{org}’s public affiliates page</Link>
       </p>
     </li>
+  );
+}
+
+/** Lets the account be signed in to directly, as well as through its manager. */
+function PasswordForm({ username, run, busy }: { username: string; run: Run; busy: boolean }) {
+  const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
+  const differs = again.length > 0 && again !== password;
+
+  return (
+    <form
+      className="mt-4 pt-4 border-t flex flex-col gap-3"
+      style={line}
+      onSubmit={(event) => {
+        event.preventDefault();
+        run(
+          () => api.setManagedPassword(username, password),
+          `Password set. You can now sign in as @${username}.`,
+          () => {
+            setPassword("");
+            setAgain("");
+          },
+        );
+      }}
+    >
+      <p className="text-[14px]" style={quiet}>
+        Set a password to sign in as @{username} directly. Use at least 10 characters, and not one you
+        use elsewhere.
+      </p>
+      <input type="text" className="hidden" autoComplete="username" value={username} readOnly />
+      <Field label="New password">
+        <input
+          type="password"
+          className="x-field"
+          autoComplete="new-password"
+          value={password}
+          maxLength={200}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </Field>
+      <Field label="New password again">
+        <input
+          type="password"
+          className="x-field"
+          autoComplete="new-password"
+          value={again}
+          maxLength={200}
+          onChange={(e) => setAgain(e.target.value)}
+        />
+      </Field>
+      {differs ? (
+        <p className="text-[14px]" style={{ color: "var(--color-danger)" }}>
+          The two passwords don’t match.
+        </p>
+      ) : null}
+      <button
+        type="submit"
+        className="btn btn-outline self-end"
+        disabled={busy || password.length < 10 || again !== password}
+      >
+        Set password
+      </button>
+    </form>
   );
 }
 

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpException, Param, Patch, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpException, Param, Patch, Post, Put, Query } from "@nestjs/common";
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, Min } from "class-validator";
 import { PERMISSIONS, VERIFICATION_TYPES, type VerificationType } from "@litter/shared";
 import { DirectoryError, UserDirectoryService } from "./user-directory.service";
@@ -10,6 +10,12 @@ import {
   assertSelfOrPermission,
   type AuthenticatedUser,
 } from "../auth/authenticated-user";
+
+class SetPasswordDto {
+  @IsString()
+  @Length(10, 200, { message: "Use at least 10 characters" })
+  password!: string;
+}
 
 class CreateUserDto {
   @IsString()
@@ -258,6 +264,17 @@ export class UsersController {
     }));
   }
 
+  /** Only for accounts this administrator created and still manages. */
+  @RequirePermissions(PERMISSIONS.SYSTEM_MANAGE)
+  @Put(":username/password")
+  async setPassword(
+    @Param("username") username: string,
+    @Body() body: SetPasswordDto,
+    @CurrentUser() auth: AuthenticatedUser,
+  ) {
+    return this.unwrap(() => this.directory.setManagedPassword(username, body.password, auth.id));
+  }
+
   /** Every handle this account has used. A moderation record. */
   @RequirePermissions(PERMISSIONS.USERS_VIEW)
   @Get(":username/username/history")
@@ -309,8 +326,10 @@ export class UsersController {
 
   @RequirePermissions(PERMISSIONS.VERIFICATION_GRANT)
   @Get("affiliations/organisations")
-  async organisations() {
-    return this.unwrap(async () => ({ organisations: await this.directory.organisations() }));
+  async organisations(@CurrentUser() auth: AuthenticatedUser) {
+    return this.unwrap(async () => ({
+      organisations: await this.directory.organisations(auth.id),
+    }));
   }
 
   /** Affiliation invitations you have sent, and those waiting on you. */

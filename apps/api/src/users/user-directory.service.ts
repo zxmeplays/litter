@@ -143,6 +143,9 @@ type UserRow = {
  * granted tier plus any affiliation on every read, which is what makes removing
  * an affiliation restore exactly what the account had earned on its own.
  */
+/** Stands in for an address on accounts nobody registered. */
+const PLACEHOLDER_EMAIL = "@placeholder.invalid";
+
 @Injectable()
 export class UserDirectoryService implements OnModuleInit {
   private readonly logger = new Logger(UserDirectoryService.name);
@@ -466,7 +469,7 @@ export class UserDirectoryService implements OnModuleInit {
     const user = (await this.prisma.user.create({
       data: {
         username: input.username,
-        email: `${input.username.toLowerCase()}@placeholder.invalid`,
+        email: `${input.username.toLowerCase()}${PLACEHOLDER_EMAIL}`,
         passwordHash: unusablePassword,
         displayName: input.displayName,
         bio: input.bio,
@@ -488,6 +491,50 @@ export class UserDirectoryService implements OnModuleInit {
       await this.record(user.id, "NONE", user.verification, null, "Set at account creation");
     }
     return this.present(user);
+  }
+
+  /**
+   * Accounts made from the admin panel, managed by this administrator. An
+   * account somebody registered has their own address, so it never matches.
+   */
+  private createdAndManagedBy(actorId: string) {
+    return {
+      isSystem: false,
+      email: { endsWith: PLACEHOLDER_EMAIL },
+      delegationsGranted: { some: { delegateId: actorId, status: "accepted" } },
+    };
+  }
+
+  /**
+   * Give an account created from the admin panel a password of its own.
+   *
+   * Deliberately not a general reset: being able to set anyone's password would
+   * be being able to sign in as anyone.
+   */
+  async setManagedPassword(username: string, password: string, actorId: string) {
+    const user = await this.row(username);
+    const allowed = await this.prisma.user.findFirst({
+      where: { id: user.id, ...this.createdAndManagedBy(actorId) },
+      select: { id: true },
+    });
+    if (!allowed) {
+      throw new DirectoryError(
+        "FORBIDDEN",
+        "You can only set a password for an account you created here and still manage.",
+        403,
+      );
+    }
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+      // Anyone signed in with the previous password has to use the new one.
+      // People switched into it from their own account are unaffected.
+      this.prisma.userSession.deleteMany({ where: { userId: user.id, delegatedById: null } }),
+      this.prisma.moderationAction.create({
+        data: { targetUserId: user.id, actorId, action: "set_password" },
+      }),
+    ]);
+    return { ok: true as const };
   }
 
   /** Grant or revoke a tier (the verification.grant / .revoke permissions). */
@@ -617,7 +664,11 @@ export class UserDirectoryService implements OnModuleInit {
    * Every organisation with everyone in it, for administrators. Suspended
    * accounts are included: they still belong, and may need taking out.
    */
-  async organisations(): Promise<{ organisation: PresentedUser; affiliates: PresentedUser[] }[]> {
+  async organisations(
+    viewerId: string,
+  ): Promise<
+    { organisation: PresentedUser; affiliates: PresentedUser[]; canSetPassword: boolean }[]
+  > {
     const rows = (await this.prisma.user.findMany({
       where: {
         verification: { in: VERIFICATION_TYPES.filter(canAffiliate) },
@@ -632,8 +683,14 @@ export class UserDirectoryService implements OnModuleInit {
       orderBy: { username: "asc" },
       select: USER_SELECT,
     })) as UserRow[];
+    const managed = await this.prisma.user.findMany({
+      where: { id: { in: rows.map((r) => r.id) }, ...this.createdAndManagedBy(viewerId) },
+      select: { id: true },
+    });
+    const settable = new Set(managed.map((m) => m.id));
     return Promise.all(
       rows.map(async (row) => ({
+        canSetPassword: settable.has(row.id),
         organisation: await this.present(row, true),
         affiliates: await Promise.all(
           members.filter((m) => m.affiliatedToId === row.id).map((m) => this.present(m, true)),
