@@ -445,7 +445,10 @@ export class UserDirectoryService implements OnModuleInit {
     /** An account that may post as the new one from the start. */
     managerId?: string;
   }): Promise<PresentedUser> {
-    if (RESERVED_USERNAMES.has(input.username.toLowerCase())) {
+    // Reserved so nobody can pose as the site, which an administrator setting up
+    // the site's own account is not doing. The other names stay refused.
+    const wanted = input.username.toLowerCase();
+    if (RESERVED_USERNAMES.has(wanted) && wanted !== "litter") {
       throw new DirectoryError("USERNAME_RESERVED", `@${input.username} is reserved on this instance.`, 409);
     }
     const clash = await this.prisma.user.findFirst({

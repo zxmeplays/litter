@@ -17,7 +17,7 @@ import { PageLoader } from "../components/LoadingSpinner";
 import { SeoHead } from "../components/SeoHead";
 import { SuspendedProfile } from "../components/SuspendedProfile";
 import { NotFoundPage } from "./NotFoundPage";
-import { RESERVED_USERNAMES } from "@litter/shared";
+import { ROUTE_SEGMENTS } from "@litter/shared";
 import { AffiliatesList } from "../components/AffiliatesList";
 import { RichText } from "../components/RichText";
 import { useSession } from "../hooks/useSession";
@@ -55,7 +55,7 @@ export function ProfilePage({ initialTab = "posts" }: { initialTab?: Section }) 
   // or because the visitor typed a route prefix like /c — renders as an
   // account that does not exist, which reads as a broken profile rather than
   // a wrong URL.
-  const isRouteWord = RESERVED_USERNAMES.has(handle.toLowerCase());
+  const isRouteWord = ROUTE_SEGMENTS.includes(handle.toLowerCase());
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["user", handle],
